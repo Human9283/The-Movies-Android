@@ -624,6 +624,10 @@ void cube_GetCubeMapSurface() {                         /* (this, face, level, I
     if (lv) g_px[lv].parent = tex;
 }
 
+/* These device methods are defined below the implementation table. */
+void dev_GetCreationParameters();
+void dev_Reset();
+
 /* the implemented methods beyond IUnknown */
 struct Impl { Kind k; const char *name; recomp_func_t fn; };
 const Impl k_impl[] = {
