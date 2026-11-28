@@ -4,6 +4,26 @@ The Android build downloads third-party source at the revisions listed in
 [docs/ANDROID-BUILD.md](docs/ANDROID-BUILD.md). No third-party dependency
 source tree or prebuilt dependency library is vendored in this repository.
 
+## Original game — The Movies (2005)
+
+**The Movies** is the original game developed by **Lionhead Studios** and
+published by **Activision**. The original game's credits include **Peter
+Molyneux** and **Mark Webley** as Executive Designers, **Adrian Moore** as
+Lead Designer, and **Daniel Pemberton** as composer of the original score.
+These credits acknowledge the creators and publisher; they do not imply
+endorsement of, or participation in, this Android port.
+
+The original game's name, executable, generated code derived from that
+executable, artwork, music, video, other game data, and associated trademarks
+are not licensed under this repository's MIT licence or any third-party
+licence listed below. Copyright and other rights remain with their respective
+rights holders. This repository does not grant permission to redistribute the
+original game or its assets. Users must provide game files they are legally
+entitled to use.
+
+For reference, the original PC manual contains the game's credits:
+[The Movies manual — Credits (PDF)](https://cdn.akamai.steamstatic.com/steam/apps/7900/manuals/manual_english.pdf).
+
 ## Components used by the Android build
 
 | Component | Pinned source | Licence and packaging |
