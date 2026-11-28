@@ -40,6 +40,7 @@
 #define VFW_E_ALREADY_CONNECTED  0x80040204u
 #define VFW_E_ENUM_OUT_OF_SYNC   0x80040203u
 #define VFW_E_NOT_STOPPED        0x80040224u
+#define VFW_E_WRONG_STATE        0x80040227u
 #define EC_COMPLETE              0x00000001u
 #define EC_ERRORABORT            0x00000003u
 #define AM_GBF_NOWAIT            0x00000004u
@@ -167,6 +168,12 @@ static void guest_free_locked(uint32_t va) {
 static uint32_t guest_read32_locked(uint32_t va) {
     mach_enter();
     uint32_t value = MEM32(va);
+    mach_leave();
+    return value;
+}
+static uint64_t guest_read64_locked(uint32_t va) {
+    mach_enter();
+    uint64_t value = (uint64_t)MEM32(va) | ((uint64_t)MEM32(va + 4u) << 32);
     mach_leave();
     return value;
 }
