@@ -45,7 +45,7 @@ public final class SetupActivity extends Activity {
     private void showArchiveImportPrompt() {
         new AlertDialog.Builder(this)
             .setTitle("Установка The Movies")
-            .setMessage("Сначала подготовьте архив игровых данных из собственной копии The Movies с помощью инструкции и скрипта в публичном репозитории. Выберите полученный TAR-архив. Приложение проверит SHA-256 каждого файла и установит игру в своё закрытое хранилище.")
+            .setMessage("Сначала подготовьте архив из собственной копии The Movies по инструкции docs/GAME-DATA.md с помощью tools/package_user_install.py. Выберите полученный game-data.tar. Приложение проверит SHA-256 каждого файла и установит игру в своё закрытое хранилище.")
             .setCancelable(false)
             .setPositiveButton("Выбрать архив", (d, w) -> pickArchive())
             .setNegativeButton("Выход", (d, w) -> finish())
