@@ -28,17 +28,17 @@ Integrate the lifted game with the Android host and produce an installable APK p
 
 **Implemented**
 - Android ARM64 application and native build pipeline.
-- SDL2 window/input integration.
-- Win32 compatibility layer.
-- Vulkan / DXVK Native D3D9 rendering path.
-- Initial WMV/ASF video playback path.
-- Bundled-data installer design with manifest and per-file SHA-256 validation.
+- SDL2 window/input integration and a Win32 compatibility layer.
+- Vulkan / DXVK Native D3D9 rendering path and the initial WMV/ASF video path.
+- Extracted the private CD 1.1 installation: all 705 MSI file rows were accounted for, with six byte-identical duplicate rows reduced to 699 unique files.
+- Verified all 699 MSI file-hash records. The six CAB archives also passed independent extraction checks: CAB member order matched the MSI sequence, and cabextract and 7-Zip produced matching SHA-256 values for corresponding files.
+- Built the 699-file game-data TAR and generated a manifest containing file sizes and SHA-256 digests. The Android installer checks TAR headers and safe paths, validates each extracted file, reports progress, and preserves an existing install until the new data is verified.
+- Built an ARM64 APK with its matching game-data manifest. The APK and game-data TAR are distributed as separate release assets because the combined payload exceeds GitHub's per-file release limit.
 
 **Work remaining**
-- Independently verify the extracted installation files and resolve discrepancies between extracted file sizes and installer metadata.
-- Produce the game-data archive only after source-file integrity has been established.
-- Build and inspect the ARM64 APK and its companion game-data archive as separate release assets.
-- Verify that the app imports the archive and validates every installed file without a manual game-folder selection step.
+- Finish automated APK signature verification in CI.
+- Install the APK on the target Android device, import the companion archive, and confirm every file passes the on-device SHA-256 checks.
+- Confirm the app reaches the first game runtime screen on the physical device without asking for an ISO or Windows game folder.
 
 **Exit criteria**
 - The game-data archive manifest matches the verified source installation.
