@@ -173,9 +173,14 @@ def main() -> int:
                 archive.addfile(info, stream)
 
     with tarfile.open(archive_path, "r:") as archive:
+        members = archive.getmembers()
+        if not members or members[0].name != "game-manifest.json" or not members[0].isfile():
+            archive_path.unlink(missing_ok=True)
+            manifest_path.unlink(missing_ok=True)
+            raise SystemExit("The first TAR entry must be game-manifest.json")
         actual = {
             item.name: item.size
-            for item in archive.getmembers()
+            for item in members
             if item.isfile() and item.name != "game-manifest.json"
         }
     if actual != expected:
