@@ -21,7 +21,7 @@ The project is tracked through six implementation stages. **Stage 1 is complete;
 | Stage | Goal | Status |
 |---|---|---|
 | 1 | Static recompilation of the game executable | Complete |
-| 2 | Android runtime and self-contained game installation | In progress |
+| 2 | Android runtime and user-owned game-data import | In progress |
 | 3 | First successful boot and main menu | Planned |
 | 4 | Playable core game loop | Planned |
 | 5 | Required features, compatibility and stability | Planned |
