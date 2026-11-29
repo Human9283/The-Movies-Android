@@ -14,7 +14,7 @@ Use Ubuntu 24.04 x86-64. Install a JDK 17, Git, Python, CMake, Ninja, Meson, gls
 sudo apt-get update
 sudo apt-get install -y git curl unzip zip openjdk-17-jdk \
   build-essential cmake ninja-build glslang-tools ccache patch pkg-config \
-  gnupg xz-utils python3-venv msitools cabextract
+  gnupg xz-utils python3-venv msitools cabextract p7zip-full
 ~~~
 
 Create a Python environment for the lift and build tools:
@@ -98,13 +98,20 @@ Extract the installed files:
 python "$WORK/port/tools/tm_install.py" --iso "$WORK/iso" --out "$WORK/game"
 ~~~
 
-The extraction command must exit successfully. It writes `tm_manifest.json`
-with the number of expected MSI file rows, per-file size checks and any
-extraction problems. A missing cabinet member, size mismatch, collision or
-cabinet validation error makes the command fail. Do not continue with a
-partial installation. The Android asset packager repeats these checks and
-refuses manifests with extraction problems. Do not use `--no-hash` when
-preparing Android assets; the packager requires per-file SHA-256 values.
+The extraction command writes `tm_manifest.json` with the number of expected
+MSI file rows, per-file sizes, SHA-256 hashes, size comparisons and extraction
+problems. A missing cabinet member or cabinet extraction/validation error
+makes the command fail. A size mismatch is recorded separately in the
+manifest and must not be silently ignored: the Android asset packager refuses
+to package any file whose extracted size does not match the MSI File table.
+
+With `p7zip-full` installed, the extractor also decodes each CAB with the
+independent `7z` implementation and logs per-file size comparisons against
+`cabextract` and the MSI metadata. This helps distinguish a CAB extraction
+problem from incorrect or stale MSI size metadata. Review those comparisons
+before preparing a full APK. Do not continue with a partial or unexplained
+installation, and do not use `--no-hash` when preparing Android assets; the
+packager requires per-file SHA-256 values.
 
 Generate the executable analysis and function catalog:
 
@@ -298,7 +305,7 @@ python "$WORK/port/tools/prepare_android_game_assets.py" \
   "$WORK/game" --assets "$WORK/port/android-game/app/src/main/assets"
 ~~~
 
-This creates game-data.tar and game-manifest.json locally under the app assets directory. The manifest and each archived file are checked against SHA-256. The APK's first launch extracts the data into app-private storage. Do not commit or share these generated assets.
+This creates game-data.tar and game-manifest.json locally under the app assets directory. Packaging requires all MSI file rows, no extraction problems, matching MSI file sizes, and a SHA-256 match for every file. The APK's first launch extracts the data into app-private storage. Do not commit or share these generated assets.
 
 **Slim APK:** skip this step. On first launch, the app asks you to select an already installed copy of the game containing Movies.exe and Data/. It copies that folder into app-private storage.
 
