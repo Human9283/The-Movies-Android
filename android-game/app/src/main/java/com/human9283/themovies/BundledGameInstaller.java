@@ -1,7 +1,6 @@
 package com.human9283.themovies;
 
 import android.content.Context;
-import android.content.res.AssetManager;
 import android.os.StatFs;
 
 import org.json.JSONArray;
@@ -20,8 +19,6 @@ import java.util.Map;
 import java.util.Set;
 
 public final class BundledGameInstaller {
-    private static final String ARCHIVE_ASSET = "game-data.tar";
-    private static final String MANIFEST_ASSET = "game-manifest.json";
     private static final long EXTRA_SPACE_BYTES = 128L * 1024L * 1024L;
     private static final int TAR_BLOCK = 512;
 
@@ -40,28 +37,6 @@ public final class BundledGameInstaller {
 
     private BundledGameInstaller() {}
 
-    public static boolean hasBundledManifest(Context context) {
-        try (InputStream manifest = context.getAssets().open(MANIFEST_ASSET)) {
-            return manifest != null;
-        } catch (IOException ignored) {
-            return false;
-        }
-    }
-
-    public static boolean hasBundledGame(Context context) {
-        try (InputStream archive = context.getAssets().open(ARCHIVE_ASSET);
-             InputStream manifest = context.getAssets().open(MANIFEST_ASSET)) {
-            return archive != null && manifest != null;
-        } catch (IOException ignored) {
-            return false;
-        }
-    }
-
-    public static void install(Context context, File target, ProgressListener listener) throws Exception {
-        install(context, target,
-            context.getAssets().open(ARCHIVE_ASSET, AssetManager.ACCESS_STREAMING), listener);
-    }
-
     public static void install(Context context, File target, InputStream archiveInput,
                                ProgressListener listener) throws Exception {
         try (InputStream archive = archiveInput) {
@@ -71,16 +46,12 @@ public final class BundledGameInstaller {
 
     private static void installFromStream(Context context, File target, InputStream archive,
                                           ProgressListener listener) throws Exception {
-        JSONObject manifest;
-        try (InputStream input = context.getAssets().open(MANIFEST_ASSET)) {
-            byte[] data = readAll(input);
-            manifest = new JSONObject(new String(data, java.nio.charset.StandardCharsets.UTF_8));
-        }
+        JSONObject manifest = readManifestHeader(archive);
 
         JSONArray entries = manifest.getJSONArray("files");
         long expectedTotal = manifest.getLong("total_bytes");
         if (entries.length() == 0 || expectedTotal <= 0) {
-            throw new IOException("The bundled game manifest is empty or invalid");
+            throw new IOException("The selected game archive manifest is empty or invalid");
         }
 
         Map<String, ExpectedFile> expected = new HashMap<>();
@@ -148,7 +119,7 @@ public final class BundledGameInstaller {
 
         if (!new File(staging, "Movies.exe").isFile() || !new File(staging, "Data").isDirectory()) {
             deleteRecursively(staging);
-            throw new IOException("The bundled archive is missing Movies.exe or Data/");
+            throw new IOException("The selected archive is missing Movies.exe or Data/");
         }
 
         File backup = new File(context.getFilesDir(), "game-previous");
@@ -172,6 +143,31 @@ public final class BundledGameInstaller {
             throw new IOException("Could not activate the bundled game installation; the previous installation was restored");
         }
         deleteRecursively(backup);
+    }
+
+    private static JSONObject readManifestHeader(InputStream input) throws Exception {
+        byte[] header = new byte[TAR_BLOCK];
+        readFully(input, header, 0, TAR_BLOCK);
+        if (isZeroBlock(header)) throw new IOException("The selected archive is empty");
+        verifyTarChecksum(header);
+        String name = readString(header, 0, 100);
+        String prefix = readString(header, 345, 155);
+        if (!prefix.isEmpty()) name = prefix + "/" + name;
+        long size = parseOctal(header, 124, 12);
+        char type = (char) header[156];
+        if (!"game-manifest.json".equals(name) || (type != 0 && type != '0')
+                || size <= 0 || size > 16L * 1024L * 1024L) {
+            throw new IOException("The first TAR entry must be a regular game-manifest.json file (max 16 MiB)");
+        }
+        byte[] data = new byte[(int) size];
+        readFully(input, data, 0, data.length);
+        long padding = (TAR_BLOCK - (size % TAR_BLOCK)) % TAR_BLOCK;
+        skipFully(input, padding);
+        try {
+            return new JSONObject(new String(data, java.nio.charset.StandardCharsets.UTF_8));
+        } catch (org.json.JSONException error) {
+            throw new IOException("The game archive manifest is not valid JSON", error);
+        }
     }
 
     private static void extractTar(InputStream input, File root, Map<String, ExpectedFile> expected,
@@ -249,7 +245,7 @@ public final class BundledGameInstaller {
         }
 
         if (seen.size() != expected.size() || bytesDone != totalBytes) {
-            throw new IOException("The bundled game archive is incomplete: extracted " + seen.size()
+            throw new IOException("The selected game archive is incomplete: extracted " + seen.size()
                 + " of " + expected.size() + " files and " + bytesDone + " of " + totalBytes + " bytes");
         }
     }
