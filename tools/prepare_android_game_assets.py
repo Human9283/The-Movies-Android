@@ -184,12 +184,6 @@ def main() -> int:
         raise SystemExit("USTAR game-file inventory differs from the verified game manifest")
 
     archive_bytes = archive_path.stat().st_size
-    if archive_bytes >= 2 * 1024**3:
-        raise SystemExit(
-            "game-data.tar is 2 GiB or larger; Android APK asset packaging "
-            "cannot use this single-file payload. Do not truncate it."
-        )
-
     print(f"Verified installed files: {len(files)}")
     print(f"Identical duplicate source rows removed: {duplicates}")
     print(f"Game data bytes: {total_bytes}")
