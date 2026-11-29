@@ -296,7 +296,7 @@ def main(argv=None):
                 listing = subprocess.run([seven_zip, 'l', '-slt', '-ba', cab_local],
                                          capture_output=True, text=True)
                 cabinet_order = []
-                for record in listing.stdout.split('\\n\\n'):
+                for record in listing.stdout.split('\n\n'):
                     fields = {}
                     for line in record.splitlines():
                         if ' = ' in line:
