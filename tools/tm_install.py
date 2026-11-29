@@ -201,6 +201,13 @@ def main(argv=None):
         disc1.extract(disc1.find(MSI_NAME), msi)
         files = msi_table(msi, 'File')
         media = msi_table(msi, 'Media')
+        try:
+            file_hashes = msi_table(msi, 'MsiFileHash')
+        except subprocess.CalledProcessError:
+            file_hashes = []
+        print('[msi] MsiFileHash rows=%d' % len(file_hashes), flush=True)
+        if file_hashes:
+            print('[msi] MsiFileHash sample=%s' % json.dumps(file_hashes[:5]), flush=True)
         comps = {r['Component']: r for r in msi_table(msi, 'Component')}
         dirs = resolve_dirs(msi_table(msi, 'Directory'))
         print('[msi] %d files, %d media, %d components, %d directories'
@@ -286,6 +293,25 @@ def main(argv=None):
             seven_zip = shutil.which('7zz') or shutil.which('7z')
             if seven_zip:
                 os.makedirs(alt_dir, exist_ok=True)
+                listing = subprocess.run([seven_zip, 'l', '-slt', '-ba', cab_local],
+                                         capture_output=True, text=True)
+                cabinet_order = []
+                for record in listing.stdout.split('\\n\\n'):
+                    fields = {}
+                    for line in record.splitlines():
+                        if ' = ' in line:
+                            k, v = line.split(' = ', 1)
+                            fields[k] = v
+                    path = fields.get('Path', '')
+                    if path and path != cab_local and fields.get('Folder') != '+' and 'Size' in fields:
+                        cabinet_order.append(path.lower())
+                expected_order = [f['File'].lower() for f in sorted(members, key=lambda row: int(row['Sequence']))]
+                order_matches = cabinet_order == expected_order
+                print('[cab-order] %s list_exit=%d actual=%d expected=%d matches=%s' %
+                      (cab, listing.returncode, len(cabinet_order), len(expected_order), order_matches), flush=True)
+                if not order_matches:
+                    print('[cab-order] actual-first=%s expected-first=%s' %
+                          (cabinet_order[:8], expected_order[:8]), flush=True)
                 alt = subprocess.run([seven_zip, 'x', '-y', '-bd', '-o' + alt_dir, cab_local],
                                      capture_output=True, text=True)
                 alt_got = {}
