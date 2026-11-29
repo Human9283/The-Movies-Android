@@ -269,7 +269,7 @@ def main(argv=None):
             dest = os.path.join(args.out, rel)
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             want = int(f['FileSize'])
-            cab_decoder_ok = f['File'] in cab_decoder_verified_files
+            cab_decoder_ok = f['File'].lower() in cab_decoder_verified_files
             known_sha256_ok = KNOWN_SHA256.get(rel) == source_sha256
             # Never silently overwrite two MSI rows that resolve to one target.
             # The three source CDs repeat a handful of setup-only files; accept
