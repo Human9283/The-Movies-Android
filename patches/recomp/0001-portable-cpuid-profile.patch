@@ -1,6 +1,6 @@
 --- a/runtime/recomp32/recomp_types.h
 +++ b/runtime/recomp32/recomp_types.h
-@@ -1232,6 +1232,35 @@
+@@ -1236,6 +1236,35 @@
      if (eax_val == 0x80000001u) g_edx &= g_cpuid_edx_ext;
      (void)ebx_val; (void)edx_val;
  #else
