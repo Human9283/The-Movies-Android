@@ -25,6 +25,7 @@ import hashlib
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -171,6 +172,15 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+def msi_file_hash(path):
+    """Return Windows Installer's four 32-bit MD5 words (MsiFileHash table)."""
+    h = hashlib.md5()
+    with open(path, 'rb') as fp:
+        for blk in iter(lambda: fp.read(1 << 20), b''):
+            h.update(blk)
+    return struct.unpack('<4I', h.digest())
+
+
 # --------------------------------------------------------------------------
 
 def main(argv=None):
@@ -208,6 +218,13 @@ def main(argv=None):
         print('[msi] MsiFileHash rows=%d' % len(file_hashes), flush=True)
         if file_hashes:
             print('[msi] MsiFileHash sample=%s' % json.dumps(file_hashes[:5]), flush=True)
+        msi_hashes = {
+            row['File_']: tuple(int(row[key]) & 0xFFFFFFFF for key in
+                                ('HashPart1', 'HashPart2', 'HashPart3', 'HashPart4'))
+            for row in file_hashes
+        }
+        msi_hash_mismatches = []
+        msi_hash_verified = set()
         comps = {r['Component']: r for r in msi_table(msi, 'Component')}
         dirs = resolve_dirs(msi_table(msi, 'Directory'))
         print('[msi] %d files, %d media, %d components, %d directories'
@@ -227,6 +244,14 @@ def main(argv=None):
         manifest, problems, size_mismatches = [], [], []
 
         def place(f, src_path, origin):
+            expected_msi_hash = msi_hashes.get(f['File'])
+            if expected_msi_hash is not None:
+                actual_msi_hash = msi_file_hash(src_path)
+                if actual_msi_hash != expected_msi_hash:
+                    msi_hash_mismatches.append('%s: MSI=%s extracted=%s' %
+                        (f['File'], expected_msi_hash, actual_msi_hash))
+                else:
+                    msi_hash_verified.add(f['File'])
             tgt_rel, outside, _ = dirs[comps[f['Component_']]['Directory_']]
             name = long_name(f['FileName'])
             rel = '/'.join(p for p in (tgt_rel, name) if p)
@@ -364,9 +389,15 @@ def main(argv=None):
     total = sum(e['size'] for e in manifest)
     with open(os.path.join(args.out, 'tm_manifest.json'), 'w') as fp:
         json.dump({'files': manifest, 'problems': problems, 'size_mismatches': size_mismatches,
+                   'msi_hash_mismatches': msi_hash_mismatches,
+                   'msi_hash_rows': len(msi_hashes), 'msi_hash_verified': len(msi_hash_verified),
                    'total_bytes': total, 'expected_file_rows': len(files)}, fp, indent=1)
     print('[done] %d of %d files, %.2f GB, %d extraction problems, %d size mismatches'
           % (len(manifest), len(files), total / 1e9, len(problems), len(size_mismatches)))
+    print('[msi-hash] %d/%d verified, %d mismatches' %
+          (len(msi_hash_verified), len(msi_hashes), len(msi_hash_mismatches)), flush=True)
+    for p in msi_hash_mismatches:
+        print('  MSI hash mismatch:', p)
     for p in problems:
         print('  !', p)
     for p in size_mismatches:
