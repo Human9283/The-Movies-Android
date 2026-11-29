@@ -24,7 +24,7 @@ Generated game code and proprietary game data remain outside this public reposit
 
 **Status: IN PROGRESS**
 
-Integrate the lifted game with the Android host and produce an APK that installs the required game data safely, without asking the player to browse for a Windows game folder.
+Integrate the lifted game with the Android host and produce an installable APK plus a verified CD 1.1 game-data archive. The app must import the archive safely without asking the player to browse for a Windows game folder.
 
 **Implemented**
 - Android ARM64 application and native build pipeline.
@@ -37,14 +37,14 @@ Integrate the lifted game with the Android host and produce an APK that installs
 **Work remaining**
 - Independently verify the extracted installation files and resolve discrepancies between extracted file sizes and installer metadata.
 - Produce the game-data archive only after source-file integrity has been established.
-- Build and inspect an APK containing the validated game data.
-- Verify installation and first launch without a manual game-folder selection step.
+- Build and inspect the ARM64 APK and its companion game-data archive as separate release assets.
+- Verify that the app imports the archive and validates every installed file without a manual game-folder selection step.
 
 **Exit criteria**
-- The packaged game-data manifest matches the verified source installation.
-- Every packaged file passes integrity checks.
-- The APK contains the expected ARM64 native libraries and bundled data.
-- The application installs and reaches the game's first runtime screen without requesting external game files.
+- The game-data archive manifest matches the verified source installation.
+- Every archive file passes integrity checks.
+- The APK contains the expected ARM64 native libraries and matching game-data manifest.
+- The application installs, imports the companion archive and reaches the game's first runtime screen without requesting an ISO or Windows game folder.
 
 ## Stage 3 — First successful boot and main menu
 
