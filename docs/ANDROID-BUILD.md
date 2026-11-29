@@ -98,20 +98,19 @@ Extract the installed files:
 python "$WORK/port/tools/tm_install.py" --iso "$WORK/iso" --out "$WORK/game"
 ~~~
 
-The extraction command writes `tm_manifest.json` with the number of expected
-MSI file rows, per-file sizes, SHA-256 hashes, size comparisons and extraction
-problems. A missing cabinet member or cabinet extraction/validation error
-makes the command fail. A size mismatch is recorded separately in the
-manifest and must not be silently ignored: the Android asset packager refuses
-to package any file whose extracted size does not match the MSI File table.
+The extraction command writes `tm_manifest.json` with all expected MSI
+file rows, per-file sizes, SHA-256 values, extraction problems and integrity
+results. It validates the MSI `MsiFileHash` table (the Windows Installer
+128-bit file hashes), checks CAB member order against MSI sequence numbers,
+and compares CAB output from `cabextract` and 7-Zip. For files without an MSI
+hash, a size discrepancy is accepted only when the two independent CAB
+decoders produce byte-identical files or a version-specific known SHA-256
+matches. The packager refuses any size discrepancy without one of those
+independent proofs.
 
-With `p7zip-full` installed, the extractor also decodes each CAB with the
-independent `7z` implementation and logs per-file size comparisons against
-`cabextract` and the MSI metadata. This helps distinguish a CAB extraction
-problem from incorrect or stale MSI size metadata. Review those comparisons
-before preparing a full APK. Do not continue with a partial or unexplained
-installation, and do not use `--no-hash` when preparing Android assets; the
-packager requires per-file SHA-256 values.
+The current CD 1.1 source contains 705 MSI rows, including six identical
+duplicate rows; the archive contains 699 unique files. Do not use
+`--no-hash` when preparing Android assets.
 
 Generate the executable analysis and function catalog:
 
@@ -296,18 +295,37 @@ The script downloads the official FFmpeg 9.1 release tarball and its detached PG
 
 The Android host contains a video-only `CLSID_WMAsfReader` implementation in `src/host/tm_dshow_reader.c`. It implements `IFileSourceFilter`, an RGB24 output pin, pin/media-type enumeration, allocator negotiation and timed delivery to the game's renderer. `IGraphBuilder::RenderFile` and `AddSourceFilter` are wired to that reader. WMV audio, seeking, alternate video subtypes and the Windows Media profile APIs are not implemented. The reader and its graph integration have **not yet been built or tested on Android**; this is implementation progress, not evidence that the menu or game is playable. See [Android DirectShow video path](ANDROID-DIRECTSHOW.md). The FFmpeg binary licence text is copied by the build helper into the install prefix and must be included in the application package.
 
-## 8. Choose whether to include game data in the APK
+## 8. Prepare the verified game-data archive
 
-**Full APK with your own game data:** package the files extracted in step 3:
+Prepare the extracted installation:
 
 ~~~bash
 python "$WORK/port/tools/prepare_android_game_assets.py" \
   "$WORK/game" --assets "$WORK/port/android-game/app/src/main/assets"
 ~~~
 
-This creates game-data.tar and game-manifest.json locally under the app assets directory. Packaging requires all MSI file rows, no extraction problems, matching MSI file sizes, and a SHA-256 match for every file. The APK's first launch extracts the data into app-private storage. Do not commit or share these generated assets.
+This creates `game-data.tar` and `game-manifest.json`. The packager checks
+every file's SHA-256, rejects incomplete or unsafe paths, and permits an MSI
+size discrepancy only when the source manifest records an independent
+integrity proof. Do not commit or publish the generated archive in the public
+source repository.
 
-**Slim APK:** skip this step. On first launch, the app asks you to select an already installed copy of the game containing Movies.exe and Data/. It copies that folder into app-private storage.
+The automated private build moves `game-data.tar` out of the APK before
+Gradle packaging and keeps `game-manifest.json` inside the APK. This is
+intentional: the combined APK would exceed GitHub Releases' per-file upload
+limit. GitHub requires each release asset to be smaller than the maximum
+Git LFS file size for the account's plan; GitHub Free and Pro list a 2 GB
+per-file limit. See [GitHub's large-binary guidance](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)
+and [Git LFS size limits](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-git-large-file-storage).
+
+The private release therefore contains two separate assets:
+
+- `the-movies-android-arm64.apk` — the installable ARM64 app.
+- `the-movies-game-data-cd1.1.tar` — the verified CD 1.1 game-data archive.
+
+The archive is below the 2 GiB asset limit. The app supports importing it
+directly; there is no need to mount ISO images, extract the archive manually,
+or select a Windows game folder.
 
 ## 9. Stage the native libraries and build
 
@@ -320,7 +338,7 @@ cp "$SDL_LIB" "$LIBDIR/libSDL2.so"
 cp "$SDL2_TTF_LIB" "$LIBDIR/libSDL2_ttf.so"
 cp "$DXVK_LIB" "$LIBDIR/libdxvk_d3d9.so"
 for library in avutil avcodec avformat swscale; do
-  cp "$FFMPEG_ROOT/lib/lib${library}.so" "$LIBDIR/lib${library}.so"
+  cp "$FFMPEG_ROOT/lib/lib${library}.so" "$LIBDIR/"
 done
 mkdir -p "$WORK/port/android-game/app/src/main/assets/licenses"
 cp "$FFMPEG_ROOT/FFmpeg-COPYING.LGPLv2.1" "$WORK/port/android-game/app/src/main/assets/licenses/"
@@ -349,14 +367,32 @@ The output is:
 $WORK/port/android-game/app/build/outputs/apk/debug/app-debug.apk
 ~~~
 
-The build targets arm64-v8a, Android API 24+, compile SDK 36 and target SDK 35. The CMake native compilation is intentionally serialized because the generated C source is large.
+The CI build keeps the game-data archive outside the APK so that both
+downloads remain individually distributable. For a local build, leave
+`game-data.tar` in the app assets directory if you intentionally want the
+app to extract it automatically on first launch. If the archive is not
+bundled, the app prompts for the separately downloaded archive.
 
-## 10. Install
+The build targets arm64-v8a, Android API 24+, compile SDK 36 and target SDK 35.
+The CMake native compilation is intentionally serialized because the
+generated C source is large.
 
-Copy the APK to the Android device and install it using Android's package installer. For adb:
+## 10. Install and import game data
 
-~~~bash
-adb install app-debug.apk
-~~~
+1. Download both assets from the private CD 1.1 release.
+2. Install `the-movies-android-arm64.apk` on the Android device.
+3. Download `the-movies-game-data-cd1.1.tar` to the device.
+4. Open The Movies and choose the downloaded TAR archive when prompted.
+5. Wait for extraction and per-file SHA-256 verification to finish. The app
+   stores the installed files in its private app storage; do not extract the
+   archive yourself.
+6. After the game starts successfully, the downloaded TAR can be deleted to
+   reclaim about 2.1 GB.
 
-The first install creates the app's private data directory. Subsequent updates can preserve that directory only when the APK is signed with the same certificate and keeps the same application ID. A locally generated debug keystore may differ from the signing certificate used by an existing installation; Android will reject an in-place update when the signing certificates differ. Do not uninstall an existing installation merely to work around a signature mismatch if its app-private game data must be preserved.
+Allow at least 2.2 GB of free internal app storage for the extracted game
+files, in addition to the space needed to download the archive and install
+the APK. A locally generated debug keystore may differ from the signing
+certificate used by an existing installation; Android will reject an
+in-place update when the signing certificates differ. Do not uninstall an
+existing installation merely to work around a signature mismatch if its
+app-private game data must be preserved.
