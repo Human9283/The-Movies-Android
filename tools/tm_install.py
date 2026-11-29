@@ -225,6 +225,8 @@ def main(argv=None):
         }
         msi_hash_mismatches = []
         msi_hash_verified = set()
+        unhashed_size_mismatches = []
+        decoder_mismatches = []
         comps = {r['Component']: r for r in msi_table(msi, 'Component')}
         dirs = resolve_dirs(msi_table(msi, 'Directory'))
         print('[msi] %d files, %d media, %d components, %d directories'
@@ -287,6 +289,8 @@ def main(argv=None):
             manifest.append(ent)
             if size != want:
                 size_mismatches.append('%s: %d bytes on disc, File table says %d' % (rel, size, want))
+                if expected_msi_hash is None:
+                    unhashed_size_mismatches.append(rel)
 
         for (label, cab), members in sorted(by_cab.items()):
             disc = discs.get(label)
@@ -337,6 +341,9 @@ def main(argv=None):
                 if not order_matches:
                     print('[cab-order] actual-first=%s expected-first=%s' %
                           (cabinet_order[:8], expected_order[:8]), flush=True)
+                    problems.append('cabinet member order differs from MSI sequence: %s' % cab)
+                if listing.returncode != 0:
+                    problems.append('7-Zip cabinet listing failed for %s' % cab)
                 alt = subprocess.run([seven_zip, 'x', '-y', '-bd', '-o' + alt_dir, cab_local],
                                      capture_output=True, text=True)
                 alt_got = {}
@@ -350,11 +357,15 @@ def main(argv=None):
                     a = alt_got.get(key)
                     c = os.path.join(out_dir, got[key]) if key in got else None
                     if a and c:
-                        print('[cab-compare] %s %s cabextract=%d 7zip=%d MSI=%s'
-                              % (cab, key, os.path.getsize(c), os.path.getsize(a), f['FileSize']),
-                              flush=True)
-                    elif not a:
-                        print('[cab-compare] %s %s absent from 7-Zip output' % (cab, key), flush=True)
+                        cab_size, zip_size = os.path.getsize(c), os.path.getsize(a)
+                        print('[cab-compare] %s %s cabextract=%d 7zip=%d MSI=%s' %
+                              (cab, key, cab_size, zip_size, f['FileSize']), flush=True)
+                        if cab_size != zip_size:
+                            decoder_mismatches.append('%s:%s cabextract=%d 7zip=%d' %
+                                                      (cab, key, cab_size, zip_size))
+                    else:
+                        decoder_mismatches.append('%s:%s missing from one CAB decoder' % (cab, key))
+                        print('[cab-compare] %s %s missing from one CAB decoder' % (cab, key), flush=True)
                 shutil.rmtree(alt_dir)
             for f in members:
                 key = f['File'].lower()
@@ -387,8 +398,13 @@ def main(argv=None):
 
     manifest.sort(key=lambda e: e['path'].lower())
     total = sum(e['size'] for e in manifest)
+    if decoder_mismatches:
+        problems.extend('independent CAB decoder mismatch: ' + item for item in decoder_mismatches)
+    if msi_hash_mismatches:
+        problems.extend('MSI file hash mismatch: ' + item for item in msi_hash_mismatches)
     with open(os.path.join(args.out, 'tm_manifest.json'), 'w') as fp:
         json.dump({'files': manifest, 'problems': problems, 'size_mismatches': size_mismatches,
+                   'unhashed_size_mismatches': unhashed_size_mismatches,
                    'msi_hash_mismatches': msi_hash_mismatches,
                    'msi_hash_rows': len(msi_hashes), 'msi_hash_verified': len(msi_hash_verified),
                    'total_bytes': total, 'expected_file_rows': len(files)}, fp, indent=1)
@@ -396,6 +412,8 @@ def main(argv=None):
           % (len(manifest), len(files), total / 1e9, len(problems), len(size_mismatches)))
     print('[msi-hash] %d/%d verified, %d mismatches' %
           (len(msi_hash_verified), len(msi_hashes), len(msi_hash_mismatches)), flush=True)
+    print('[msi-hash] size mismatches without an MSI hash: %s' % unhashed_size_mismatches, flush=True)
+    print('[cab-compare] independent decoder mismatches: %d' % len(decoder_mismatches), flush=True)
     for p in msi_hash_mismatches:
         print('  MSI hash mismatch:', p)
     for p in problems:
