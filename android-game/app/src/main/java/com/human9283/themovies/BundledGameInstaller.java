@@ -40,6 +40,14 @@ public final class BundledGameInstaller {
 
     private BundledGameInstaller() {}
 
+    public static boolean hasBundledManifest(Context context) {
+        try (InputStream manifest = context.getAssets().open(MANIFEST_ASSET)) {
+            return manifest != null;
+        } catch (IOException ignored) {
+            return false;
+        }
+    }
+
     public static boolean hasBundledGame(Context context) {
         try (InputStream archive = context.getAssets().open(ARCHIVE_ASSET);
              InputStream manifest = context.getAssets().open(MANIFEST_ASSET)) {
@@ -50,6 +58,19 @@ public final class BundledGameInstaller {
     }
 
     public static void install(Context context, File target, ProgressListener listener) throws Exception {
+        install(context, target,
+            context.getAssets().open(ARCHIVE_ASSET, AssetManager.ACCESS_STREAMING), listener);
+    }
+
+    public static void install(Context context, File target, InputStream archiveInput,
+                               ProgressListener listener) throws Exception {
+        try (InputStream archive = archiveInput) {
+            installFromStream(context, target, archive, listener);
+        }
+    }
+
+    private static void installFromStream(Context context, File target, InputStream archive,
+                                          ProgressListener listener) throws Exception {
         JSONObject manifest;
         try (InputStream input = context.getAssets().open(MANIFEST_ASSET)) {
             byte[] data = readAll(input);
@@ -118,7 +139,7 @@ public final class BundledGameInstaller {
             throw new IOException("Could not create the game installation directory");
         }
 
-        try (InputStream archive = context.getAssets().open(ARCHIVE_ASSET, AssetManager.ACCESS_STREAMING)) {
+        try {
             extractTar(archive, staging, expected, expectedTotal, listener);
         } catch (Exception error) {
             deleteRecursively(staging);
