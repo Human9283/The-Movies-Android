@@ -33,7 +33,7 @@ See **[ROADMAP.md](ROADMAP.md)** for the scope and acceptance criteria of each s
 
 - The private CD 1.1 lift pipeline translated **85,911 functions**, with zero lift errors and zero unlifted stubs. Generated game code is kept out of this public repository.
 - The Android host includes Win32 compatibility layers, SDL2 input/window integration, a Vulkan/DXVK D3D9 backend, and a video-only WMV/ASF playback path.
-- The ARM64 native build has succeeded. The app supports importing a separately distributed CD 1.1 game-data archive and verifies every installed file by SHA-256. Because the combined APK exceeds GitHub's per-asset release limit, the private build distributes the APK and game-data archive as separate downloads; the archive is selected once on first launch. No ISO or Windows game folder is required.
+- The ARM64 native build has succeeded. The app imports a separately distributed CD 1.1 game-data archive and verifies every installed file by SHA-256. Because the combined APK exceeds GitHub's per-asset release limit, the private build distributes the APK and game-data archive separately. Select the archive once on first launch; later launches open the game directly. No ISO or Windows game folder is required.
 - Game startup, rendering, menus, simulation, audio and full gameplay have not yet been validated on Android.
 
 ## Build
