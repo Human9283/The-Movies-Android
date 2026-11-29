@@ -9,6 +9,11 @@ def sdl2TtfIncludeDir = providers.gradleProperty("sdl2TtfIncludeDir").getOrElse(
 def sdl2TtfLibrary = providers.gradleProperty("sdl2TtfLibrary").getOrElse("")
 def dxvkLibrary = providers.gradleProperty("dxvkLibrary").getOrElse("")
 def ffmpegRoot = providers.gradleProperty("ffmpegRoot").getOrElse("")
+// Optional stable signing key for private preview builds. The keystore itself
+// is never stored in this public repository.
+def stableDebugKeystore = providers.gradleProperty("androidDebugKeystore")
+    .orElse(providers.environmentVariable("ANDROID_DEBUG_KEYSTORE"))
+    .orNull
 if ([sdlRoot, dxvkRoot, pcrecompRoot, tmGen, sdlLibrary, sdl2TtfIncludeDir, sdl2TtfLibrary, dxvkLibrary, ffmpegRoot].any { it.isEmpty() }) {
     throw new GradleException("Pass sdlRoot, dxvkRoot, pcrecompRoot, tmGen, sdlLibrary, sdl2TtfIncludeDir, sdl2TtfLibrary, dxvkLibrary and ffmpegRoot")
 }
@@ -39,6 +44,21 @@ android {
                     "-DDXVK_ROOT=" + dxvkRoot,
                     "-DDXVK_D3D9_LIBRARY=" + dxvkLibrary,
                     "-DFFMPEG_ROOT=" + ffmpegRoot
+            }
+        }
+    }
+    if (stableDebugKeystore) {
+        signingConfigs {
+            stableDebug {
+                storeFile file(stableDebugKeystore)
+                storePassword "android"
+                keyAlias "androiddebugkey"
+                keyPassword "android"
+            }
+        }
+        buildTypes {
+            debug {
+                signingConfig signingConfigs.stableDebug
             }
         }
     }
