@@ -1,0 +1,39 @@
+--- a/runtime/recomp32/recomp_types.h
++++ b/runtime/recomp32/recomp_types.h
+@@ -1232,12 +1232,37 @@
+     if (eax_val == 0x80000001u) g_edx &= g_cpuid_edx_ext;
+     (void)ebx_val; (void)edx_val;
+ #else
+-    (void)eax_val; (void)ebx_val; (void)ecx_val; (void)edx_val;
++    /* A portable host cannot execute the guest CPUID instruction on the
++     * host CPU: on ARM64 that would describe the ARM core, not the x86 guest.
++     * Returning nothing leaves the input registers unchanged, which can make
++     * stale bits select SIMD code that this lift does not implement. Expose a
++     * stable, conservative 32-bit x86 profile instead. Keep x87 and MMX for
++     * the game's known fallback paths; deliberately do not advertise SSE,
++     * SSE2, SSE3, AVX, or 3DNow!. IsProcessorFeaturePresent is likewise 0 in
++     * win32hle, matching the Windows reference host's hide_simd() policy. */
++    (void)ebx_val; (void)ecx_val; (void)edx_val;
++    g_eax = g_ebx = g_ecx = g_edx = 0;
++    switch (eax_val) {
++    case 0:
++        g_eax = 1;                         /* highest basic leaf */
++        g_ebx = 0x756E6547u;               /* "Genu" */
++        g_edx = 0x49656E69u;               /* "ineI" */
++        g_ecx = 0x6C65746Eu;               /* "ntel" */
++        break;
++    case 1:
++        g_eax = g_cpuid_signature ? g_cpuid_signature : 0x000006A0u;
++        g_edx = 0x01800011u & g_cpuid_edx1; /* FPU, TSC, MMX, FXSR only */
++        break;
++    case 0x80000000u:
++        g_eax = 0x80000001u;               /* highest extended leaf */
++        break;
++    case 0x80000001u:
++        g_edx &= g_cpuid_edx_ext;          /* no 3DNow! extensions */
++        break;
++    default:
++        break;                             /* unsupported leaves return zero */
++    }
+ #endif
+ }
