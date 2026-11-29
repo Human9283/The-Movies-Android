@@ -6,6 +6,7 @@
 [![Issues](https://img.shields.io/github/issues/Human9283/The-Movies-Android?style=for-the-badge)](https://github.com/Human9283/The-Movies-Android/issues)
 
 [![Build guide](https://img.shields.io/badge/Build-Guide-blue?style=for-the-badge&logo=readthedocs&logoColor=white)](docs/ANDROID-BUILD.md)
+[![Roadmap](https://img.shields.io/badge/Roadmap-Stage_2_of_6-blue?style=for-the-badge&logo=github)](ROADMAP.md)
 [![Source code](https://img.shields.io/badge/Source-Code-181717?style=for-the-badge&logo=github)](src)
 [![Report a bug](https://img.shields.io/badge/Report-a_bug-orange?style=for-the-badge&logo=github)](https://github.com/Human9283/The-Movies-Android/issues/new)
 
@@ -13,14 +14,27 @@ Unofficial ARM64 Android port of *The Movies* (2005).
 
 **Status: Work in progress — not yet playable or device-validated.** The current target is the Russian CD release 1.1. The project is building a native Android host around a statically lifted version of the original game executable.
 
-## Current progress
+## Development roadmap
 
-- The private CD 1.1 lift pipeline has successfully translated **85,911 functions** with zero lift errors and zero unlifted stubs. Generated game code is kept out of this public repository.
+The project is tracked through six implementation stages. **Stage 1 is complete; Stage 2 is in progress.** The remaining stages are planned and are not presented as completed work.
+
+| Stage | Goal | Status |
+|---|---|---|
+| 1 | Static recompilation of the game executable | Complete |
+| 2 | Android runtime and self-contained game installation | In progress |
+| 3 | First successful boot and main menu | Planned |
+| 4 | Playable core game loop | Planned |
+| 5 | Required features, compatibility and stability | Planned |
+| 6 | Physical-device validation and release | Planned |
+
+See **[ROADMAP.md](ROADMAP.md)** for the scope and acceptance criteria of each stage. A stage is marked complete only after its stated checks have been verified.
+
+## Technical progress
+
+- The private CD 1.1 lift pipeline translated **85,911 functions**, with zero lift errors and zero unlifted stubs. Generated game code is kept out of this public repository.
 - The Android host includes Win32 compatibility layers, SDL2 input/window integration, a Vulkan/DXVK D3D9 backend, and a video-only WMV/ASF playback path.
-- The ARM64 packaging pipeline is being brought up. An APK is not considered complete until its native libraries are audited and it has been installed and tested on a physical device.
-- Game startup, rendering, menus, simulation, audio, and full gameplay have not yet been validated on Android. Some Windows APIs and media features remain incomplete.
-
-These are implementation milestones, not a claim that the game currently runs.
+- The ARM64 native build has succeeded. The current APK is not yet a complete, self-contained game package: game-data extraction, integrity verification and bundling are still being validated.
+- Game startup, rendering, menus, simulation, audio and full gameplay have not yet been validated on Android.
 
 ## Build
 
