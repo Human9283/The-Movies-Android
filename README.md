@@ -7,12 +7,15 @@
 
 [![Build guide](https://img.shields.io/badge/Build-Guide-blue?style=for-the-badge&logo=readthedocs&logoColor=white)](docs/ANDROID-BUILD.md)
 [![Roadmap](https://img.shields.io/badge/Roadmap-Stage_2_of_6-blue?style=for-the-badge&logo=github)](ROADMAP.md)
+[![Verified progress](https://img.shields.io/badge/Verified_progress-17%25-blue?style=for-the-badge)](ROADMAP.md)
 [![Source code](https://img.shields.io/badge/Source-Code-181717?style=for-the-badge&logo=github)](src)
 [![Report a bug](https://img.shields.io/badge/Report-a_bug-orange?style=for-the-badge&logo=github)](https://github.com/Human9283/The-Movies-Android/issues/new)
 
 Unofficial ARM64 Android port of *The Movies* (2005).
 
 **Status: Work in progress — not yet playable or device-validated.** The current target is the Russian CD release 1.1. The project is building a native Android host around a statically lifted version of the original game executable.
+
+**Verified project progress:** `█░░░░░` **17% (1 of 6 stages complete)** · Stage 2 is in progress. The percentage counts completed stages only; unfinished stages do not receive partial credit.
 
 ## Development roadmap
 
