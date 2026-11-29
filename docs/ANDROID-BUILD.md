@@ -297,36 +297,27 @@ The Android host contains a video-only `CLSID_WMAsfReader` implementation in `sr
 
 ## 8. Prepare your own game-data archive
 
-Use the files extracted from your own legally obtained Russian CD 1.1 copy.
-The preparation tool validates the extracted installation and creates a
-self-describing archive locally:
+For the end-user import format, use the same standalone packager described
+in [GAME-DATA.md](GAME-DATA.md). It works from a normal installed game
+directory and does not require the lift toolchain or MSI extraction metadata:
 
 ~~~bash
 mkdir -p "$WORK/local-game-package"
-python "$WORK/port/tools/prepare_android_game_assets.py" \
-  "$WORK/game" --assets "$WORK/local-game-package"
+python "$WORK/port/tools/package_user_install.py" \
+  "$WORK/game" "$WORK/local-game-package"
 ~~~
 
-The output directory contains:
+This creates `game-data.tar` and `game-manifest.json`. The TAR contains its
+manifest as the first entry, followed by the original game files. The Android
+installer reads the manifest from the archive, checks safe paths and
+SHA-256 for every file, and activates the installation only after all checks
+pass.
 
-- `game-data.tar` — the archive to transfer to your Android device.
-- `game-manifest.json` — the file inventory used by the archive creator.
-
-The TAR archive contains `game-manifest.json` as its first entry, followed
-by the original game files. The Android app reads this manifest from the
-selected archive, checks safe paths and SHA-256 for every file, and activates
-the installation only after all checks pass.
-
-**Keep the archive private.** It contains the original game files from your
+**Keep the archive private.** It contains original game files from your own
 copy. Do not commit it, upload it to GitHub Releases, attach it to issues, or
-share it with other users. Each player must prepare their own archive from
-their own legally obtained copy. The public APK contains the Android port,
-not the original game resources.
-
-Transfer `game-data.tar` to the phone using USB or another private method.
-Install the APK, open it, choose the TAR archive when prompted, and wait for
-the integrity check and import to finish. You do not need to select an ISO or
-browse through the extracted Windows game folder on the phone.
+share it with other users. The public APK contains the Android port, not the
+original game resources. Transfer `game-data.tar` to the phone and select it
+when the app prompts for game data.
 
 ## 9. Stage the native libraries and build
 
