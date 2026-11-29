@@ -173,7 +173,9 @@ Kind texture_kind(IDirect3DBaseTexture9 *t) {
         case D3DRTYPE_TEXTURE: return TEXTURE;
         case D3DRTYPE_CUBETEXTURE: return CUBETEXTURE;
         case D3DRTYPE_VOLUMETEXTURE: return VOLUMETEXTURE;
-        default: hle_fatal("[d3d9] a base texture of resource type %d", (int)t->GetType());
+        default:
+            hle_fatal("[d3d9] a base texture of resource type %d", (int)t->GetType());
+            __builtin_unreachable();
     }
 }
 template <class I> Kind kind_of(I *) { return KindOf<I>::kind; }
@@ -453,7 +455,9 @@ uint32_t format_bytes(D3DFORMAT f, bool *block) {
         case D3DFMT_R5G6B5: case D3DFMT_X1R5G5B5: case D3DFMT_A1R5G5B5: case D3DFMT_A4R4G4B4: case D3DFMT_X4R4G4B4:
         case D3DFMT_A8L8: case D3DFMT_V8U8: case D3DFMT_L16: case D3DFMT_D16: case D3DFMT_D16_LOCKABLE: return 2;
         case D3DFMT_A8: case D3DFMT_L8: case D3DFMT_P8: case D3DFMT_A4L4: return 1;
-        default: hle_fatal("[d3d9] LockRect: the size of format %u is not known here", (unsigned)f);
+        default:
+            hle_fatal("[d3d9] LockRect: the size of format %u is not known here", (unsigned)f);
+            __builtin_unreachable();
     }
 }
 
