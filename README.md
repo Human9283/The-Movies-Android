@@ -40,7 +40,7 @@ See **[ROADMAP.md](ROADMAP.md)** for the scope and acceptance criteria of each s
 
 See **[Build the APK](docs/ANDROID-BUILD.md)** for the pinned toolchain, source build steps, and game-data preparation.
 
-You need your own legally obtained copy of the original game. Game files, disc images, generated game code, and prebuilt game assets are not included or distributed by this project. Prepare a local import archive by following the build guide; keep that archive private.
+You need your own legally obtained copy of the original game. Game files, disc images, generated game code, and prebuilt game assets are not included or distributed by this project. Prepare a local import archive using [the game-data guide](docs/GAME-DATA.md); keep that archive private.
 
 ## Project
 
