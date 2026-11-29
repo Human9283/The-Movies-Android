@@ -59,6 +59,23 @@ foreach(pp IN LISTS TM_HLE_PATCHES)
   endif()
 endforeach()
 
+# The portable pcrecomp CPUID fallback must describe a deterministic guest
+# x86 CPU. Leaving CPUID as a no-op leaks stale guest registers into feature
+# probes, which can select SIMD routines not supported by the lift.
+set(RECOMP_PATCHED "${CMAKE_BINARY_DIR}/recomp_patched")
+file(MAKE_DIRECTORY "${RECOMP_PATCHED}")
+configure_file("${PCRECOMP_SOURCE_DIR}/runtime/recomp32/recomp_types.h"
+               "${RECOMP_PATCHED}/recomp_types.h" COPYONLY)
+file(GLOB TM_RECOMP_PATCHES "${TM_ROOT}/patches/recomp/*.patch")
+list(SORT TM_RECOMP_PATCHES)
+foreach(pp IN LISTS TM_RECOMP_PATCHES)
+  execute_process(COMMAND "${PATCH_EXE}" -s -p3 -d "${RECOMP_PATCHED}" -i "${pp}"
+                  RESULT_VARIABLE recomp_patch_result)
+  if(NOT recomp_patch_result EQUAL 0)
+    message(FATAL_ERROR "Could not apply ${pp}; pcrecomp revision mismatch")
+  endif()
+endforeach()
+
 file(GLOB HLE_SOURCES CONFIGURE_DEPENDS "${PCRECOMP_SOURCE_DIR}/runtime/win32hle/*.c")
 list(FILTER HLE_SOURCES EXCLUDE REGEX "_selftest\\.c$")
 list(FILTER HLE_SOURCES EXCLUDE REGEX "/(hle_path|screen)\\.c$")
@@ -121,6 +138,7 @@ add_library(main SHARED ${TM_RUNTIME_SOURCES} "${TM_ROOT}/src/host/tm_d3d9_dxvk.
 target_compile_features(main PRIVATE c_std_11 cxx_std_17)
 target_compile_definitions(main PRIVATE _GNU_SOURCE RECOMP_RETADDR=0u RECOMP_TRACE=1
     TM_HAVE_DXVK=1 SDL_MAIN_HANDLED NOMINMAX)
+target_include_directories(main BEFORE PRIVATE "${RECOMP_PATCHED}")
 target_include_directories(main PRIVATE
     "${TM_ROOT}/src/host"
     "${TM_GEN}"
