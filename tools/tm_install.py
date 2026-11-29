@@ -283,9 +283,10 @@ def main(argv=None):
             # If 7-Zip is installed, compare a second independent CAB decoder.
             # This distinguishes a CAB decoder problem from stale MSI FileSize data.
             alt_dir = os.path.join(work, 'cab-7zip')
-            if shutil.which('7zz'):
+            seven_zip = shutil.which('7zz') or shutil.which('7z')
+            if seven_zip:
                 os.makedirs(alt_dir, exist_ok=True)
-                alt = subprocess.run(['7zz', 'x', '-y', '-bd', '-o' + alt_dir, cab_local],
+                alt = subprocess.run([seven_zip, 'x', '-y', '-bd', '-o' + alt_dir, cab_local],
                                      capture_output=True, text=True)
                 alt_got = {}
                 for base, _dirs, names in os.walk(alt_dir):
