@@ -1,7 +1,8 @@
 # Development roadmap
 
 **Last updated:** 2026-11-29  
-**Current stage:** 2 of 6 — Android runtime and user-owned game-data import  
+**Current stage:** 2 of 6 — Android runtime and user-owned game-data import
+**Verified stage progress:** 1 of 6 complete — 17%. Only fully completed stages count toward this figure.  
 **Overall status:** Work in progress. The game is not yet playable or validated on a physical Android device.
 
 This roadmap describes observable project outcomes, not estimates of effort or calendar promises. A stage is marked **Complete** only when its acceptance criteria have been verified. Planned work is not counted as progress.
@@ -20,7 +21,7 @@ Translate the target game's executable into native code while preserving the ori
 
 Generated game code and proprietary game data remain outside this public repository.
 
-## Stage 2 — Android runtime and self-contained game installation
+## Stage 2 — Android runtime and user-owned game-data import
 
 **Status: IN PROGRESS**
 
@@ -33,10 +34,11 @@ Integrate the lifted game with the Android host and support importing a verified
 - Added a local preparation tool that validates an extracted installation and creates a self-describing TAR archive with a file manifest and SHA-256 hashes.
 - Updated the Android installer to read the manifest from the selected archive, validate safe paths and every file hash, report progress, and preserve an existing installation until the new data is verified.
 - The APK contains the port only. The user-created game-data archive remains local and is not published by this project.
+- A signed ARM64 debug-preview APK has been built. CI verified its signature, all nine packaged ARM64 shared libraries, 16 KB ELF load alignment, and absence of embedded game-data assets.
 
 **Work remaining**
-- Build and publish an APK that contains no original game resources.
-- Install the APK on the target Android device, prepare an archive from the user's own copy, import it, and confirm the on-device SHA-256 checks.
+- Exercise the game-data preparation script against a real supported Russian CD 1.1 installation and verify the resulting archive end to end.
+- Install the private preview APK on the target Android device, prepare an archive from the user's own copy, import it, and confirm the on-device SHA-256 checks.
 - Confirm the app reaches the first game runtime screen on the physical device.
 
 **Exit criteria**
@@ -122,4 +124,4 @@ Validate the complete application on real Android hardware and prepare a reprodu
 - **In progress** — implementation or verification work is actively underway.
 - **Planned** — work has not yet reached the in-progress stage.
 
-The stage badge in the README is a manually maintained pointer to the current stage, not a percentage-complete estimate. It is updated when the project's verified stage changes.
+The README progress bar and percentage count only fully completed stages; the current in-progress stage is shown separately. The stage indicator is updated when verified acceptance criteria change.
