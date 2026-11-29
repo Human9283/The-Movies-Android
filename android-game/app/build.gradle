@@ -9,8 +9,8 @@ def sdl2TtfIncludeDir = providers.gradleProperty("sdl2TtfIncludeDir").getOrElse(
 def sdl2TtfLibrary = providers.gradleProperty("sdl2TtfLibrary").getOrElse("")
 def dxvkLibrary = providers.gradleProperty("dxvkLibrary").getOrElse("")
 def ffmpegRoot = providers.gradleProperty("ffmpegRoot").getOrElse("")
-// Optional stable signing key for private preview builds. The keystore itself
-// is never stored in this public repository.
+// Optional external debug keystore for reproducible builds.
+// Supply the keystore outside the source tree.
 def stableDebugKeystore = providers.gradleProperty("androidDebugKeystore")
     .orElse(providers.environmentVariable("ANDROID_DEBUG_KEYSTORE"))
     .orNull
