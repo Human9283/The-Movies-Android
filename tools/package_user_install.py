@@ -30,6 +30,12 @@ def main() -> int:
 
     game_dir = args.game_dir.expanduser().resolve()
     output_dir = args.output_dir.expanduser().resolve()
+    try:
+        output_dir.relative_to(game_dir)
+    except ValueError:
+        pass
+    else:
+        raise SystemExit("Choose an output directory outside the game installation folder.")
     exe = game_dir / "Movies.exe"
     if not exe.is_file() or not (game_dir / "Data").is_dir():
         raise SystemExit("Select the game installation root containing Movies.exe and Data/.")
