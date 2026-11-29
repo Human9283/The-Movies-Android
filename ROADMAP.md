@@ -1,7 +1,7 @@
 # Development roadmap
 
 **Last updated:** 2026-11-29  
-**Current stage:** 2 of 6 — Android runtime and self-contained game installation  
+**Current stage:** 2 of 6 — Android runtime and user-owned game-data import  
 **Overall status:** Work in progress. The game is not yet playable or validated on a physical Android device.
 
 This roadmap describes observable project outcomes, not estimates of effort or calendar promises. A stage is marked **Complete** only when its acceptance criteria have been verified. Planned work is not counted as progress.
@@ -24,27 +24,26 @@ Generated game code and proprietary game data remain outside this public reposit
 
 **Status: IN PROGRESS**
 
-Integrate the lifted game with the Android host and produce an installable APK plus a verified CD 1.1 game-data archive. The app must import the archive safely without asking the player to browse for a Windows game folder.
+Integrate the lifted game with the Android host and support importing a verified archive prepared locally from the player's own copy of the game. The project must not distribute original game files, disc images or game-data archives.
 
 **Implemented**
 - Android ARM64 application and native build pipeline.
 - SDL2 window/input integration and a Win32 compatibility layer.
 - Vulkan / DXVK Native D3D9 rendering path and the initial WMV/ASF video path.
-- Extracted the private CD 1.1 installation: all 705 MSI file rows were accounted for, with six byte-identical duplicate rows reduced to 699 unique files.
-- Verified all 699 MSI file-hash records. The six CAB archives also passed independent extraction checks: CAB member order matched the MSI sequence, and cabextract and 7-Zip produced matching SHA-256 values for corresponding files.
-- Built the 699-file game-data TAR and generated a manifest containing file sizes and SHA-256 digests. The Android installer checks TAR headers and safe paths, validates each extracted file, reports progress, and preserves an existing install until the new data is verified.
-- Built an ARM64 APK with its matching game-data manifest. The APK and game-data TAR are distributed as separate release assets because the combined payload exceeds GitHub's per-file release limit.
+- Added a local preparation tool that validates an extracted installation and creates a self-describing TAR archive with a file manifest and SHA-256 hashes.
+- Updated the Android installer to read the manifest from the selected archive, validate safe paths and every file hash, report progress, and preserve an existing installation until the new data is verified.
+- The APK contains the port only. The user-created game-data archive remains local and is not published by this project.
 
 **Work remaining**
-- Finish automated APK signature verification in CI.
-- Install the APK on the target Android device, import the companion archive, and confirm every file passes the on-device SHA-256 checks.
-- Confirm the app reaches the first game runtime screen on the physical device without asking for an ISO or Windows game folder.
+- Build and publish an APK that contains no original game resources.
+- Install the APK on the target Android device, prepare an archive from the user's own copy, import it, and confirm the on-device SHA-256 checks.
+- Confirm the app reaches the first game runtime screen on the physical device.
 
 **Exit criteria**
 - The game-data archive manifest matches the verified source installation.
 - Every archive file passes integrity checks.
-- The APK contains the expected ARM64 native libraries and matching game-data manifest.
-- The application installs, imports the companion archive and reaches the game's first runtime screen without requesting an ISO or Windows game folder.
+- The APK contains the expected ARM64 native libraries and no original game resources.
+- The application installs, imports a locally prepared archive from the user's own game copy and reaches the game's first runtime screen.
 
 ## Stage 3 — First successful boot and main menu
 
