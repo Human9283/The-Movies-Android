@@ -1,5 +1,14 @@
 # The Movies for Android
 
+[![GitHub stars](https://img.shields.io/github/stars/Human9283/The-Movies-Android?style=for-the-badge&logo=github)](https://github.com/Human9283/The-Movies-Android/stargazers)
+[![License](https://img.shields.io/github/license/Human9283/The-Movies-Android?style=for-the-badge)](LICENSE)
+[![Last commit](https://img.shields.io/github/last-commit/Human9283/The-Movies-Android/main?style=for-the-badge)](https://github.com/Human9283/The-Movies-Android/commits/main)
+[![Issues](https://img.shields.io/github/issues/Human9283/The-Movies-Android?style=for-the-badge)](https://github.com/Human9283/The-Movies-Android/issues)
+
+[![Build guide](https://img.shields.io/badge/Build-Guide-blue?style=for-the-badge&logo=readthedocs&logoColor=white)](docs/ANDROID-BUILD.md)
+[![Source code](https://img.shields.io/badge/Source-Code-181717?style=for-the-badge&logo=github)](src)
+[![Report a bug](https://img.shields.io/badge/Report-a_bug-orange?style=for-the-badge&logo=github)](https://github.com/Human9283/The-Movies-Android/issues/new)
+
 Unofficial ARM64 Android port of *The Movies* (2005).
 
 **Status: Work in progress — not yet playable or device-validated.** The current target is the Russian CD release 1.1. The project is building a native Android host around a statically lifted version of the original game executable.
