@@ -134,6 +134,16 @@ def main() -> int:
 
     expected = {item["path"]: item["size"] for item in files}
     with tarfile.open(archive_path, "w", format=tarfile.USTAR_FORMAT) as archive:
+        # The archive is self-describing: Android reads this first entry
+        # before validating and extracting the user's game files.
+        manifest_info = tarfile.TarInfo("game-manifest.json")
+        manifest_info.size = manifest_path.stat().st_size
+        manifest_info.mode = 0o644
+        manifest_info.uid = manifest_info.gid = manifest_info.mtime = 0
+        manifest_info.uname = manifest_info.gname = ""
+        with manifest_path.open("rb") as manifest_stream:
+            archive.addfile(manifest_info, manifest_stream)
+
         seen_directories: set[str] = set()
         for item in files:
             relative = item["path"]
@@ -166,12 +176,12 @@ def main() -> int:
         actual = {
             item.name: item.size
             for item in archive.getmembers()
-            if item.isfile()
+            if item.isfile() and item.name != "game-manifest.json"
         }
     if actual != expected:
         archive_path.unlink(missing_ok=True)
         manifest_path.unlink(missing_ok=True)
-        raise SystemExit("USTAR inventory differs from the verified game manifest")
+        raise SystemExit("USTAR game-file inventory differs from the verified game manifest")
 
     archive_bytes = archive_path.stat().st_size
     if archive_bytes >= 2 * 1024**3:
