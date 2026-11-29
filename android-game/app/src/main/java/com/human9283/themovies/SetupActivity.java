@@ -21,54 +21,9 @@ public final class SetupActivity extends Activity {
         recoverPreviousInstall();
         if (validInstall()) {
             launchGame();
-        } else if (BundledGameInstaller.hasBundledGame(this)) {
-            installBundledGame();
-        } else if (BundledGameInstaller.hasBundledManifest(this)) {
-            showArchiveImportPrompt();
         } else {
-            showPackageError();
+            showArchiveImportPrompt();
         }
-    }
-
-    private void installBundledGame() {
-        ProgressDialog progress = new ProgressDialog(this);
-        progress.setTitle("Установка The Movies");
-        progress.setMessage("Подготовка игровых данных...");
-        progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
-        progress.setMax(1000);
-        progress.setProgress(0);
-        progress.setCancelable(false);
-        progress.show();
-
-        new Thread(() -> {
-            try {
-                BundledGameInstaller.install(this, gameDir, (done, total, filesDone, totalFiles) ->
-                    runOnUiThread(() -> {
-                        int percent = total > 0 ? (int) Math.min(1000, done * 1000L / total) : 0;
-                        progress.setProgress(percent);
-                        progress.setMessage(String.format(Locale.US,
-                            "Распаковка игровых данных: %d%% (%d/%d файлов)",
-                            percent / 10, filesDone, totalFiles));
-                    }));
-                runOnUiThread(() -> {
-                    progress.dismiss();
-                    Diagnostics.log("Bundled game data installed and SHA-256 verified");
-                    launchGame();
-                });
-            } catch (Exception error) {
-                Diagnostics.log("Bundled game installation failed: " + error);
-                runOnUiThread(() -> {
-                    progress.dismiss();
-                    new AlertDialog.Builder(this)
-                        .setTitle("Не удалось установить игру")
-                        .setMessage(error.getMessage() == null ? error.toString() : error.getMessage())
-                        .setPositiveButton("Повторить", (d, w) -> installBundledGame())
-                        .setNegativeButton("Выход", (d, w) -> finish())
-                        .setCancelable(false)
-                        .show();
-                });
-            }
-        }, "bundled-game-installer").start();
     }
 
     private void recoverPreviousInstall() {
@@ -90,19 +45,10 @@ public final class SetupActivity extends Activity {
     private void showArchiveImportPrompt() {
         new AlertDialog.Builder(this)
             .setTitle("Установка The Movies")
-            .setMessage("Скачайте архив game-data-cd1.1.tar из того же приватного релиза, затем выберите его здесь. Приложение распакует игру в своё закрытое хранилище и проверит SHA-256 каждого файла. Папку игры или ISO выбирать не нужно.")
+            .setMessage("Сначала подготовьте архив игровых данных из собственной копии The Movies с помощью инструкции и скрипта в публичном репозитории. Выберите полученный TAR-архив. Приложение проверит SHA-256 каждого файла и установит игру в своё закрытое хранилище.")
             .setCancelable(false)
             .setPositiveButton("Выбрать архив", (d, w) -> pickArchive())
             .setNegativeButton("Выход", (d, w) -> finish())
-            .show();
-    }
-
-    private void showPackageError() {
-        new AlertDialog.Builder(this)
-            .setTitle("Неполный пакет приложения")
-            .setMessage("В APK отсутствует манифест игровых данных. Установите актуальную сборку The Movies Android. Выбор папки Windows или ISO не поддерживается.")
-            .setCancelable(false)
-            .setPositiveButton("Выход", (d, w) -> finish())
             .show();
     }
 
