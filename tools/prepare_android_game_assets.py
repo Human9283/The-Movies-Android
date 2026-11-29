@@ -65,11 +65,14 @@ def main() -> int:
         item.get("path", "<unknown>")
         for item in source_rows
         if item.get("size_ok") is not True
+        and not (item.get("msi_hash_ok") is True
+                 or item.get("cab_decoder_verified") is True
+                 or item.get("known_sha256_verified") is True)
     ]
     if invalid_sizes:
         preview = "\\n".join(f"  - {path}" for path in invalid_sizes[:10])
         suffix = f"\\n  ... and {len(invalid_sizes) - 10} more" if len(invalid_sizes) > 10 else ""
-        raise SystemExit("One or more extracted files do not match the MSI size table:\\n" + preview + suffix)
+        raise SystemExit("One or more extracted files lack independent integrity verification:\\n" + preview + suffix)
 
     unique: dict[str, dict] = {}
     windows_names: dict[str, str] = {}
