@@ -20,6 +20,7 @@ import java.util.Set;
 
 public final class BundledGameInstaller {
     private static final long EXTRA_SPACE_BYTES = 128L * 1024L * 1024L;
+    private static final String EXPECTED_MOVIES_EXE_SHA256 = "62f868bd8dd6eecd1ca75ea8a6dde7e45e0e19d5024360ea56806a1c9e377c12";
     private static final int TAR_BLOCK = 512;
 
     public interface ProgressListener {
@@ -47,6 +48,11 @@ public final class BundledGameInstaller {
     private static void installFromStream(Context context, File target, InputStream archive,
                                           ProgressListener listener) throws Exception {
         JSONObject manifest = readManifestHeader(archive);
+        if (!"the-movies-android-user-data-v1".equals(manifest.optString("format"))
+                || !"The Movies".equals(manifest.optString("game"))
+                || !"Russian CD 1.1".equals(manifest.optString("edition"))) {
+            throw new IOException("Unsupported game-data archive format or edition");
+        }
 
         JSONArray entries = manifest.getJSONArray("files");
         long expectedTotal = manifest.getLong("total_bytes");
@@ -84,6 +90,10 @@ public final class BundledGameInstaller {
             } catch (ArithmeticException overflow) {
                 throw new IOException("Game manifest byte count overflows", overflow);
             }
+        }
+        ExpectedFile executable = expected.get("Movies.exe");
+        if (executable == null || !EXPECTED_MOVIES_EXE_SHA256.equals(executable.sha256)) {
+            throw new IOException("The archive does not contain the supported Russian CD 1.1 Movies.exe");
         }
         if (manifestBytes != expectedTotal) {
             throw new IOException("Game manifest total_bytes does not match the sum of its file sizes");
