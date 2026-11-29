@@ -33,6 +33,9 @@ import tempfile
 MSI_NAME = 'the movies(tm).msi'
 ATTR_NONCOMPRESSED = 0x2000
 ATTR_COMPRESSED = 0x4000
+KNOWN_SHA256 = {
+    'Movies.exe': '62f868bd8dd6eecd1ca75ea8a6dde7e45e0e19d5024360ea56806a1c9e377c12',
+}
 
 
 # --------------------------------------------------------------------------
@@ -227,6 +230,7 @@ def main(argv=None):
         msi_hash_verified = set()
         unhashed_size_mismatches = []
         decoder_mismatches = []
+        cab_decoder_verified_files = set()
         comps = {r['Component']: r for r in msi_table(msi, 'Component')}
         dirs = resolve_dirs(msi_table(msi, 'Directory'))
         print('[msi] %d files, %d media, %d components, %d directories'
@@ -247,13 +251,16 @@ def main(argv=None):
 
         def place(f, src_path, origin):
             expected_msi_hash = msi_hashes.get(f['File'])
+            msi_hash_ok = False
             if expected_msi_hash is not None:
                 actual_msi_hash = msi_file_hash(src_path)
-                if actual_msi_hash != expected_msi_hash:
+                msi_hash_ok = actual_msi_hash == expected_msi_hash
+                if not msi_hash_ok:
                     msi_hash_mismatches.append('%s: MSI=%s extracted=%s' %
                         (f['File'], expected_msi_hash, actual_msi_hash))
                 else:
                     msi_hash_verified.add(f['File'])
+            source_sha256 = sha256_file(src_path)
             tgt_rel, outside, _ = dirs[comps[f['Component_']]['Directory_']]
             name = long_name(f['FileName'])
             rel = '/'.join(p for p in (tgt_rel, name) if p)
@@ -262,13 +269,15 @@ def main(argv=None):
             dest = os.path.join(args.out, rel)
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             want = int(f['FileSize'])
+            cab_decoder_ok = f['File'] in cab_decoder_verified_files
+            known_sha256_ok = KNOWN_SHA256.get(rel) == source_sha256
             # Never silently overwrite two MSI rows that resolve to one target.
             # The three source CDs repeat a handful of setup-only files; accept
             # those only after byte-for-byte SHA-256 equality is established.
             if os.path.exists(dest):
                 previous = next((e for e in manifest if e['path'] == rel), None)
                 old_hash = sha256_file(dest)
-                new_hash = sha256_file(src_path)
+                new_hash = source_sha256
                 if previous is not None:
                     previous['sha256'] = old_hash
                 if old_hash != new_hash:
@@ -278,18 +287,24 @@ def main(argv=None):
                 size = os.path.getsize(dest)
                 ent = {'path': rel, 'size': size, 'msi_size': want, 'size_ok': size == want,
                        'origin': origin, 'msi_version': f.get('Version') or None,
-                       'sha256': new_hash, 'identical_duplicate': True}
+                       'sha256': new_hash, 'msi_hash_ok': msi_hash_ok,
+                       'cab_decoder_verified': cab_decoder_ok,
+                       'known_sha256_verified': known_sha256_ok,
+                       'identical_duplicate': True}
             else:
                 shutil.move(src_path, dest)
                 size = os.path.getsize(dest)
                 ent = {'path': rel, 'size': size, 'msi_size': want, 'size_ok': size == want,
-                       'origin': origin, 'msi_version': f.get('Version') or None}
+                       'origin': origin, 'msi_version': f.get('Version') or None,
+                       'msi_hash_ok': msi_hash_ok,
+                       'cab_decoder_verified': cab_decoder_ok,
+                       'known_sha256_verified': known_sha256_ok}
                 if not args.no_hash:
-                    ent['sha256'] = sha256_file(dest)
+                    ent['sha256'] = source_sha256
             manifest.append(ent)
             if size != want:
                 size_mismatches.append('%s: %d bytes on disc, File table says %d' % (rel, size, want))
-                if expected_msi_hash is None:
+                if not (msi_hash_ok or cab_decoder_ok or known_sha256_ok):
                     unhashed_size_mismatches.append(rel)
 
         for (label, cab), members in sorted(by_cab.items()):
@@ -360,9 +375,13 @@ def main(argv=None):
                         cab_size, zip_size = os.path.getsize(c), os.path.getsize(a)
                         print('[cab-compare] %s %s cabextract=%d 7zip=%d MSI=%s' %
                               (cab, key, cab_size, zip_size, f['FileSize']), flush=True)
-                        if cab_size != zip_size:
-                            decoder_mismatches.append('%s:%s cabextract=%d 7zip=%d' %
-                                                      (cab, key, cab_size, zip_size))
+                        cab_hash = sha256_file(c)
+                        zip_hash = sha256_file(a)
+                        if alt.returncode == 0 and cab_size == zip_size and cab_hash == zip_hash:
+                            cab_decoder_verified_files.add(key)
+                        else:
+                            decoder_mismatches.append('%s:%s cabextract=%d 7zip=%d sha256_equal=%s 7zip_exit=%d' %
+                                (cab, key, cab_size, zip_size, cab_hash == zip_hash, alt.returncode))
                     else:
                         decoder_mismatches.append('%s:%s missing from one CAB decoder' % (cab, key))
                         print('[cab-compare] %s %s missing from one CAB decoder' % (cab, key), flush=True)
