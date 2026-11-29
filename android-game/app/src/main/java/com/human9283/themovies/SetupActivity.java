@@ -191,17 +191,40 @@ public final class SetupActivity extends Activity {
         }
     }
 
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == CREATE_DIAGNOSTICS) {
+            if (result == RESULT_OK && data != null && data.getData() != null && pendingDiagnostics != null) {
+                try (InputStream input = new java.io.FileInputStream(pendingDiagnostics);
+                     OutputStream output = getContentResolver().openOutputStream(data.getData())) {
+                    if (output == null) throw new Exception("Could not open destination");
+                    byte[] buffer = new byte[8192];
+                    int count;
+                    while ((count = input.read(buffer)) != -1) output.write(buffer, 0, count);
+                    Toast.makeText(this, "Диагностика сохранена", Toast.LENGTH_LONG).show();
+                    Diagnostics.log("Diagnostics archive exported");
+                } catch (Exception error) {
+                    Diagnostics.log("Diagnostics archive copy failed: " + error);
+                    Toast.makeText(this, "Не удалось сохранить архив: " + error, Toast.LENGTH_LONG).show();
+                }
+            }
+            if (pendingDiagnostics != null) pendingDiagnostics.delete();
+            pendingDiagnostics = null;
+            return;
+        }
+        if (request == PICK_GAME_ARCHIVE) {
+            if (result == RESULT_OK && data != null && data.getData() != null) {
+                installGameArchive(data.getData());
+            } else {
+                showArchiveImportPrompt();
+            }
+        }
+    }
+
     private void launchGame() {
         Diagnostics.log("Launching game activity");
         startActivity(new Intent(this, GameActivity.class));
         finish();
     }
 
-    private static void deleteRecursively(File file) {
-        if (file.isDirectory()) {
-            File[] children = file.listFiles();
-            if (children != null) for (File child : children) deleteRecursively(child);
-        }
-        if (file.exists()) file.delete();
-    }
 }
