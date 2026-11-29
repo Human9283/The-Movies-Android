@@ -4,7 +4,7 @@
 
 This guide builds the Android app independently from source on a Linux x86-64 workstation; no prebuilt project artifacts are required.
 
-The supported game executable is the Russian CD release 1.1. You must supply your own original disc images or an installed copy. The repository does not contain game data or generated game code.
+The supported game executable is the Russian CD release 1.1. You must supply your own original disc images or an installed copy. The repository does not contain game data or generated game code. Never upload your disc images, extracted game directory, generated lift or prepared game-data TAR to a public repository.
 
 ## 1. Host tools
 
@@ -295,37 +295,38 @@ The script downloads the official FFmpeg 9.1 release tarball and its detached PG
 
 The Android host contains a video-only `CLSID_WMAsfReader` implementation in `src/host/tm_dshow_reader.c`. It implements `IFileSourceFilter`, an RGB24 output pin, pin/media-type enumeration, allocator negotiation and timed delivery to the game's renderer. `IGraphBuilder::RenderFile` and `AddSourceFilter` are wired to that reader. WMV audio, seeking, alternate video subtypes and the Windows Media profile APIs are not implemented. The reader and its graph integration have **not yet been built or tested on Android**; this is implementation progress, not evidence that the menu or game is playable. See [Android DirectShow video path](ANDROID-DIRECTSHOW.md). The FFmpeg binary licence text is copied by the build helper into the install prefix and must be included in the application package.
 
-## 8. Prepare the verified game-data archive
+## 8. Prepare your own game-data archive
 
-Prepare the extracted installation:
+Use the files extracted from your own legally obtained Russian CD 1.1 copy.
+The preparation tool validates the extracted installation and creates a
+self-describing archive locally:
 
 ~~~bash
+mkdir -p "$WORK/local-game-package"
 python "$WORK/port/tools/prepare_android_game_assets.py" \
-  "$WORK/game" --assets "$WORK/port/android-game/app/src/main/assets"
+  "$WORK/game" --assets "$WORK/local-game-package"
 ~~~
 
-This creates `game-data.tar` and `game-manifest.json`. The packager checks
-every file's SHA-256, rejects incomplete or unsafe paths, and permits an MSI
-size discrepancy only when the source manifest records an independent
-integrity proof. Do not commit or publish the generated archive in the public
-source repository.
+The output directory contains:
 
-The automated private build moves `game-data.tar` out of the APK before
-Gradle packaging and keeps `game-manifest.json` inside the APK. This is
-intentional: the combined APK would exceed GitHub Releases' per-file upload
-limit. GitHub requires each release asset to be smaller than the maximum
-Git LFS file size for the account's plan; GitHub Free and Pro list a 2 GB
-per-file limit. See [GitHub's large-binary guidance](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-large-files-on-github)
-and [Git LFS size limits](https://docs.github.com/en/repositories/working-with-files/managing-large-files/about-git-large-file-storage).
+- `game-data.tar` — the archive to transfer to your Android device.
+- `game-manifest.json` — the file inventory used by the archive creator.
 
-The private release therefore contains two separate assets:
+The TAR archive contains `game-manifest.json` as its first entry, followed
+by the original game files. The Android app reads this manifest from the
+selected archive, checks safe paths and SHA-256 for every file, and activates
+the installation only after all checks pass.
 
-- `the-movies-android-arm64.apk` — the installable ARM64 app.
-- `the-movies-game-data-cd1.1.tar` — the verified CD 1.1 game-data archive.
+**Keep the archive private.** It contains the original game files from your
+copy. Do not commit it, upload it to GitHub Releases, attach it to issues, or
+share it with other users. Each player must prepare their own archive from
+their own legally obtained copy. The public APK contains the Android port,
+not the original game resources.
 
-The archive is below the 2 GiB asset limit. The app supports importing it
-directly; there is no need to mount ISO images, extract the archive manually,
-or select a Windows game folder.
+Transfer `game-data.tar` to the phone using USB or another private method.
+Install the APK, open it, choose the TAR archive when prompted, and wait for
+the integrity check and import to finish. You do not need to select an ISO or
+browse through the extracted Windows game folder on the phone.
 
 ## 9. Stage the native libraries and build
 
