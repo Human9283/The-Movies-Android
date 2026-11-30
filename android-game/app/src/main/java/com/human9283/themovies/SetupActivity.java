@@ -16,7 +16,6 @@ public final class SetupActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        Diagnostics.init(this);
         gameDir = new File(getFilesDir(), "game");
         recoverPreviousInstall();
         if (validInstall()) {
@@ -30,11 +29,7 @@ public final class SetupActivity extends Activity {
         File backup = new File(getFilesDir(), "game-previous");
         if (!gameDir.exists() && new File(backup, "Movies.exe").isFile()
                 && new File(backup, "Data").isDirectory()) {
-            if (backup.renameTo(gameDir)) {
-                Diagnostics.log("Recovered previous game installation after an interrupted replacement");
-            } else {
-                Diagnostics.log("Could not restore previous game installation from " + backup);
-            }
+            backup.renameTo(gameDir);
         }
     }
 
@@ -87,11 +82,9 @@ public final class SetupActivity extends Activity {
                     }));
                 runOnUiThread(() -> {
                     progress.dismiss();
-                    Diagnostics.log("External CD 1.1 game-data archive installed and SHA-256 verified");
                     launchGame();
                 });
             } catch (Exception error) {
-                Diagnostics.log("External game-data archive import failed: " + error);
                 runOnUiThread(() -> {
                     progress.dismiss();
                     new AlertDialog.Builder(this)
@@ -117,9 +110,7 @@ public final class SetupActivity extends Activity {
     }
 
     private void launchGame() {
-        Diagnostics.log("Launching game activity");
         startActivity(new Intent(this, GameActivity.class));
         finish();
     }
-
 }
