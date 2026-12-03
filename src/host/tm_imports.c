@@ -61,6 +61,8 @@ const tm_import_info tm_import_table[] = {
       "COM task-memory allocation in the guest heap; returned guest pointers are CoTaskMemFree-compatible" },
     { "CoTaskMemFree", TM_IMPLEMENTED,
       "frees COM task-memory blocks from the guest heap; NULL is ignored" },
+    { "InitializeCriticalSectionAndSpinCount", TM_IMPLEMENTED,
+      "uses win32hle's CRITICAL_SECTION implementation; spin count ignored because guest execution is serialised" },
     { "FindFirstFileW", TM_IMPLEMENTED,
       "FindFirstFileA's search: the pattern converted with the guest's WideCharToMultiByte (CP_ACP), the names back "
       "with MultiByteToWideChar; a pattern outside the ANSI code page stops the run; tests/c/test_vfs.c" },

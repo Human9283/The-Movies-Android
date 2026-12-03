@@ -155,7 +155,21 @@ static void k_GetTempPathA(void) {                      /* (nBufferLength, lpBuf
     RET(r, 2);
 }
 
+/* The guest runtime already implements the CRITICAL_SECTION layout and
+ * ownership rules. Windows' spin count is only a contention optimisation;
+ * guest execution is serialised by win32hle's machine lock, so initialise the
+ * same structure and ignore the hint rather than returning NULL from
+ * GetProcAddress for a supported kernel32 API. */
+static void k_InitializeCriticalSectionAndSpinCount(void) {
+    uint32_t args[1] = { A32(0) };
+    uint32_t init = hle_resolve("InitializeCriticalSection");
+    if (!init) RET(0, 2);
+    hle_call_guest(init, 1, args);
+    RET(1, 2);
+}
+
 const win32hle_shim tm_kernel32_shims[] = {
+    { "InitializeCriticalSectionAndSpinCount", k_InitializeCriticalSectionAndSpinCount },
     { "GetDiskFreeSpaceExW", k_GetDiskFreeSpaceExW },
     { 0, 0 }
 };
