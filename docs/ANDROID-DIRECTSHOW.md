@@ -176,15 +176,22 @@ The DirectShow reader and FFmpeg shared libraries are present in the
 successful CI APK build above. The following runtime/device validation remains
 outstanding. CI compilation is not evidence of correct media playback.
 
-For a private diagnostic capture from a debuggable preview APK, connect the
-Android device with USB debugging enabled and run:
+For a fresh diagnostic capture from a debuggable preview APK:
+
+1. Connect the phone with USB debugging enabled and close The Movies.
+2. Clear the previous native log so the capture contains only the next run:
+
+~~~bash
+adb shell run-as com.human9283.themovies rm -f files/logs/native.log
+~~~
+
+3. Launch the app, reproduce the failure once, then close it.
+4. Retrieve the native log and list the DXVK logs:
 
 ~~~bash
 adb exec-out run-as com.human9283.themovies cat files/logs/native.log > native.log
 adb exec-out run-as com.human9283.themovies ls -la files/logs
 ~~~
 
-The first command retrieves the native runtime log. The second lists the
-DXVK log files in the same app-private directory. Retrieve only the files
-needed for diagnosis and keep them private; do not commit them to the public
-repository.
+Retrieve only the files needed for diagnosis and keep them private; do not
+commit them to the public repository.
