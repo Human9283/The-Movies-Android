@@ -136,6 +136,16 @@ VC-1 decoders, the VC-1 parser, and the local-file protocol. FFmpeg is linked
 as shared LGPL libraries. No network protocols, command-line programs, or
 static FFmpeg libraries are enabled.
 
+## Automated decoder smoke test
+
+Private CI run [47105989476](https://github.com/Human9283/the-movies-gamedata/actions/runs/47105989476)
+passed a host-side regression test for `tm_asf_decoder.c`. It generated a
+320×240, 25-frame WMV2/ASF clip, decoded it, checked the frame count and
+presentation timestamps, and verified non-empty frame output. This test
+uses the runner's system FFmpeg libraries. It does not execute the Android
+FFmpeg shared libraries, the guest COM graph, the game's texture renderer,
+or the Android device path.
+
 ## Deliberate limitations
 
 - Video only. WMV audio is not decoded or delivered.
