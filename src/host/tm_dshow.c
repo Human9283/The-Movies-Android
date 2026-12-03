@@ -7,9 +7,10 @@
  * writer to the graph and releases all three. The graph also exposes interfaces for event notification, media control,
  * position, basic audio and basic video. A separate WMAsfReader module now
  * exposes IFileSourceFilter, one RGB24 output pin, pin/media-type enumerators
- * and an FFmpeg-backed frame-delivery worker. This video-only path has not yet
- * been built or validated against the game on Android; it does not imply
- * playable media or a working main menu.
+ * and an FFmpeg-backed frame-delivery worker. The reader and FFmpeg subset
+ * were compiled and linked into the private ARM64 Android preview APK by CI
+ * run 46326775436. Device-level playback and game integration remain
+ * unverified; this does not imply playable media or a working main menu.
  * The startup-probe objects are implemented with real COM ownership rules:
  *
  *   CLSID_FilterGraph          IUnknown, IFilterGraph, IGraphBuilder
