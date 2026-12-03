@@ -10,10 +10,13 @@ in the frontend:
 - `frontend_intro.wmv`
 - `frontend_loop.wmv`
 
-The implementation is source code only at this stage. It has **not** been
-compiled for Android or exercised against the game. Do not interpret the
-presence of this code as confirmation that the splash video, frontend, or
-gameplay works.
+The implementation and its FFmpeg dependencies were compiled and linked
+into the ARM64 Android preview APK by private CI run
+[46326775436](https://github.com/Human9283/the-movies-gamedata/actions/runs/46326775436)
+on 30 November 2026. This confirms the Android build and packaging path only.
+It does **not** confirm that the game instantiates the reader, that a frame is
+accepted by the game's renderer, or that the splash, frontend, or gameplay
+works on a device.
 
 ## Current path
 
@@ -169,4 +172,19 @@ Before calling the media path functional, verify on an ARM64 Android device:
 6. The main menu accepts input and starts a new game; then verify an actual
    gameplay session, not only the frontend.
 
-No APK build or device validation has been run for this implementation yet.
+The DirectShow reader and FFmpeg shared libraries are present in the
+successful CI APK build above. The following runtime/device validation remains
+outstanding. CI compilation is not evidence of correct media playback.
+
+For a private diagnostic capture from a debuggable preview APK, connect the
+Android device with USB debugging enabled and run:
+
+~~~bash
+adb exec-out run-as com.human9283.themovies cat files/logs/native.log > native.log
+adb exec-out run-as com.human9283.themovies sh -c 'cd files/logs && tar -cf - .' > movies-android-logs.tar
+~~~
+
+The first command retrieves the native runtime log. The second captures the
+native log and DXVK logs from the app-private files/logs directory. Keep the
+archive private and inspect it before sharing; do not commit it to the public
+repository.
