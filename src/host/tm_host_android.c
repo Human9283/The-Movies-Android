@@ -5,8 +5,8 @@
  *   <SDL internal files directory>/game/Movies.exe
  *   <SDL internal files directory>/game/Data/
  *
- * Private release builds may bundle the user's game data for first-run
- * installation. No game data or generated game code is committed here.
+ * SetupActivity imports a user-prepared TAR archive into this private
+ * directory. The APK never bundles original game data or generated game code.
  */
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
