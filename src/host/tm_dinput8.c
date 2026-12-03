@@ -270,6 +270,17 @@ static void dev_SetCooperativeLevel(void) {             /* (this, hwnd, flags) *
     uint32_t hwnd = A32(1), fl = A32(2), hr;
     if (!o) RET(DIERR_INVALIDPARAM, 3);
     uint32_t ex = fl & (DISCL_EXCLUSIVE | DISCL_NONEXCLUSIVE), fg = fl & (DISCL_FOREGROUND | DISCL_BACKGROUND);
+    int used_active_window = 0;
+    /* The Movies can pass NULL while requesting foreground input. On this
+     * single-window Android host, bind that request to the active guest
+     * window so DirectInput can acquire and receive SDL-mapped input. */
+    if (!hwnd && fg == DISCL_FOREGROUND) {
+        uint32_t get_foreground = hle_resolve("GetForegroundWindow");
+        if (get_foreground) {
+            uint32_t active = hle_call_guest(get_foreground, 0, NULL);
+            if (active) hwnd = active, used_active_window = 1;
+        }
+    }
     if (o->acquired) hr = DIERR_ACQUIRED;
     else if (fl & ~(DISCL_EXCLUSIVE | DISCL_NONEXCLUSIVE | DISCL_FOREGROUND | DISCL_BACKGROUND | DISCL_NOWINKEY) ||
              (ex != DISCL_EXCLUSIVE && ex != DISCL_NONEXCLUSIVE) || (fg != DISCL_FOREGROUND && fg != DISCL_BACKGROUND))
@@ -280,7 +291,7 @@ static void dev_SetCooperativeLevel(void) {             /* (this, hwnd, flags) *
     else hr = DI_OK;
     if (hr == DI_OK) o->coop = fl, o->hwnd = hwnd;
     LOG("IDirectInputDevice8A::SetCooperativeLevel", "(%s, hwnd 0x%08X%s, flags 0x%X) -> 0x%08X", dev_name(o), hwnd,
-        hwnd && !hle_is_window(hwnd) ? " (not a window)" : !hwnd ? " (NULL)" : "", fl, hr);
+        used_active_window ? " (active-window fallback)" : hwnd && !hle_is_window(hwnd) ? " (not a window)" : !hwnd ? " (NULL)" : "", fl, hr);
     RET(hr, 3);
 }
 static void dev_SetProperty(void) {                     /* (this, rguidProp, pdiph) */
