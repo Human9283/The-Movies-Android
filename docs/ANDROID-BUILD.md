@@ -359,11 +359,13 @@ The output is:
 $WORK/port/android-game/app/build/outputs/apk/debug/app-debug.apk
 ~~~
 
-The game-data archive is never bundled in the APK. CI and local builds
-use the same first-run flow: the app prompts the player to select their own
-`game-data.tar` through Android's document picker, then verifies and imports
-it into app-private storage. Do not place the archive in the app assets
-directory or commit it to the project.
+The public source and ordinary local builds do not contain game data.
+The owner-only private CI workflow can stage the SHA-256-verified archive
+from the private game-data release as `assets/game-data.tar`. That private
+APK installs the archive automatically on first launch and verifies every
+file before activating the game directory. Public builds without the bundled
+asset retain the document-picker import fallback. Never commit game data to
+the public repository.
 
 The build targets arm64-v8a, Android API 24+, compile SDK 36 and target SDK 35.
 The CMake native compilation is intentionally serialized because the
@@ -371,17 +373,15 @@ generated C source is large.
 
 ## 10. Install and import game data
 
-1. Install the ARM64 APK produced by the private preview workflow.
-2. On your PC, prepare `game-data.tar` from your own Russian CD 1.1 installation
-   using `tools/package_user_install.py` as described in
-   [GAME-DATA.md](GAME-DATA.md). The archive is not distributed by the project.
-3. Transfer `game-data.tar` to the Android device.
-4. Open The Movies and choose the archive when prompted.
-5. Wait for extraction and per-file SHA-256 verification to finish. The app
+1. Install the owner-only ARM64 APK from the private release. Its bundled
+   game-data archive is installed automatically on first launch.
+2. For a public or locally built APK without bundled data, prepare
+   `game-data.tar` from your own Russian CD 1.1 installation using
+   `tools/package_user_install.py` as described in [GAME-DATA.md](GAME-DATA.md).
+3. Transfer the archive to the Android device and select it when prompted.
+4. Wait for extraction and per-file SHA-256 verification to finish. The app
    stores the installed files in its private app storage; do not extract the
    archive yourself.
-6. Keep or delete the TAR after successful import as desired; deleting the
-   transferred archive does not remove the app-private installed game files.
 
 Allow at least 2.2 GB of free internal app storage for the extracted game
 files, in addition to the space needed to download the archive and install
