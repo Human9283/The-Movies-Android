@@ -57,6 +57,10 @@ const tm_import_info tm_import_table[] = {
       "no wave input device, as win32hle's waveInGetNumDevs (0) and waveInOpen say: MMSYSERR_BADDEVICEID for every "
       "identifier, WAVE_MAPPER included; MMSYSERR_INVALPARAM for a NULL WAVEINCAPSA; tests/c/test_winmm.c" },
     { "CoUninitialize", TM_IMPLEMENTED, "undoes one counted initialisation of the thread; tests/c/test_ole32.c" },
+    { "CoTaskMemAlloc", TM_IMPLEMENTED,
+      "COM task-memory allocation in the guest heap; returned guest pointers are CoTaskMemFree-compatible" },
+    { "CoTaskMemFree", TM_IMPLEMENTED,
+      "frees COM task-memory blocks from the guest heap; NULL is ignored" },
     { "FindFirstFileW", TM_IMPLEMENTED,
       "FindFirstFileA's search: the pattern converted with the guest's WideCharToMultiByte (CP_ACP), the names back "
       "with MultiByteToWideChar; a pattern outside the ANSI code page stops the run; tests/c/test_vfs.c" },

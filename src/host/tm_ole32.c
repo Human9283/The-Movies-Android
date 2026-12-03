@@ -1,6 +1,6 @@
 /*
- * tm_ole32.c - COM initialisation per thread, as the COM documentation for
- * CoInitializeEx and CoUninitialize describes it:
+ * tm_ole32.c - COM initialisation per guest thread and COM task memory.
+ * CoInitializeEx and CoUninitialize follow the documented apartment rules;
  *   - the first successful call on a thread returns S_OK and sets the
  *     thread's apartment: single-threaded (COINIT_APARTMENTTHREADED) or
  *     multithreaded (otherwise);
@@ -59,11 +59,33 @@ static void k_CoUninitialize(void) {
     if (i >= 0) g_thr[i].count--;
     RETV(0);
 }
+/* COM task-memory pointers cross the guest/host COM boundary. Back the
+ * allocator with win32hle's guest heap so returned 32-bit guest addresses are
+ * valid for both CoTaskMemFree and the heap's own free path. A zero-byte
+ * request still returns a freeable non-NULL block, as CoTaskMemAlloc permits. */
+static void k_CoTaskMemAlloc(void) {
+    uint32_t size = A32(0);
+    void *p = hle_alloc(size ? size : 1u);
+    RET(p ? hle_va(p) : 0u, 1);
+}
+static void k_CoTaskMemFree(void) {
+    uint32_t p = A32(0);
+    if (p) hle_free(hle_ptr(p));
+    RETV(1);
+}
 
 int tm_ole32_apartment(void) {
     int i = slot(thread_id(), 0);
     return i < 0 ? 0 : g_thr[i].model;
 }
+
+/* Register the public names as well as static-import overrides so
+ * GetProcAddress can find these ole32 exports through win32hle. */
+const win32hle_shim tm_ole32_shims[] = {
+    { "CoTaskMemAlloc", k_CoTaskMemAlloc },
+    { "CoTaskMemFree",  k_CoTaskMemFree },
+    { 0, 0 }
+};
 
 const win32hle_shim tm_ole32_overrides[] = {
     { "tm:CoInitialize",   k_CoInitialize },

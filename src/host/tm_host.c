@@ -303,6 +303,7 @@ int tm_host_run(const tm_host_options *options) {
     win32hle_register(tm_kernel32_overrides);
     win32hle_register(tm_sysroot_overrides);
     win32hle_register(tm_vfs_overrides);
+    win32hle_register(tm_ole32_shims);
     win32hle_register(tm_ole32_overrides);
     win32hle_register(tm_winmm_overrides);
     tm_dinput8_init();
