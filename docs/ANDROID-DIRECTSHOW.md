@@ -10,10 +10,9 @@ in the frontend:
 - `frontend_intro.wmv`
 - `frontend_loop.wmv`
 
-The implementation and its FFmpeg dependencies were compiled and linked
-into the ARM64 Android preview APK by private CI run
-[46326775436](https://github.com/Human9283/the-movies-gamedata/actions/runs/46326775436)
-on 30 November 2026. This confirms the Android build and packaging path only.
+The implementation and its FFmpeg dependencies have been compiled and linked
+into an ARM64 Android preview APK by the private CI pipeline. This confirms
+the Android build and packaging path only.
 It does **not** confirm that the game instantiates the reader, that a frame is
 accepted by the game's renderer, or that the splash, frontend, or gameplay
 works on a device.
@@ -138,8 +137,8 @@ static FFmpeg libraries are enabled.
 
 ## Automated decoder smoke test
 
-Private CI run [47105989476](https://github.com/Human9283/the-movies-gamedata/actions/runs/47105989476)
-passed a host-side regression test for `tm_asf_decoder.c`. It generated a
+The private CI pipeline passed a host-side regression test for
+`tm_asf_decoder.c`. It generated a
 320×240, 25-frame WMV2/ASF clip, decoded it, checked the frame count and
 presentation timestamps, and verified non-empty frame output. This test
 uses the runner's system FFmpeg libraries. It does not execute the Android
