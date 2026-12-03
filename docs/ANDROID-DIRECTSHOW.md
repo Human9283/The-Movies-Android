@@ -181,10 +181,10 @@ Android device with USB debugging enabled and run:
 
 ~~~bash
 adb exec-out run-as com.human9283.themovies cat files/logs/native.log > native.log
-adb exec-out run-as com.human9283.themovies sh -c 'cd files/logs && tar -cf - .' > movies-android-logs.tar
+adb exec-out run-as com.human9283.themovies ls -la files/logs
 ~~~
 
-The first command retrieves the native runtime log. The second captures the
-native log and DXVK logs from the app-private files/logs directory. Keep the
-archive private and inspect it before sharing; do not commit it to the public
+The first command retrieves the native runtime log. The second lists the
+DXVK log files in the same app-private directory. Retrieve only the files
+needed for diagnosis and keep them private; do not commit them to the public
 repository.
