@@ -19,6 +19,9 @@ if ([sdlRoot, dxvkRoot, pcrecompRoot, tmGen, sdlLibrary, sdl2TtfIncludeDir, sdl2
 }
 
 android {
+    androidResources {
+        noCompress += ["gz"]
+    }
     namespace "com.human9283.themovies"
     compileSdk 36
     ndkVersion "28.2.13676358"

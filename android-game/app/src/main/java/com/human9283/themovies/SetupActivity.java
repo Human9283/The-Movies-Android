@@ -9,6 +9,7 @@ import android.os.Bundle;
 import java.io.File;
 import java.io.InputStream;
 import java.util.Locale;
+import java.util.zip.GZIPInputStream;
 
 public final class SetupActivity extends Activity {
     private static final int PICK_GAME_ARCHIVE = 4103;
@@ -44,7 +45,7 @@ public final class SetupActivity extends Activity {
     private boolean hasBundledGameArchive() {
         try {
             for (String name : getAssets().list("")) {
-                if ("game-data.tar".equals(name)) return true;
+                if ("game-data.tar.gz".equals(name)) return true;
             }
         } catch (Exception ignored) {
             // A missing or unreadable optional asset falls back to user import.
@@ -78,7 +79,7 @@ public final class SetupActivity extends Activity {
     }
 
     private void installBundledGameArchive() {
-        installArchive(() -> getAssets().open("game-data.tar"));
+        installArchive(() -> new GZIPInputStream(getAssets().open("game-data.tar.gz")));
     }
 
     private void installGameArchive(Uri archiveUri) {
