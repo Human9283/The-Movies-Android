@@ -9,6 +9,7 @@ def sdl2TtfIncludeDir = providers.gradleProperty("sdl2TtfIncludeDir").getOrElse(
 def sdl2TtfLibrary = providers.gradleProperty("sdl2TtfLibrary").getOrElse("")
 def dxvkLibrary = providers.gradleProperty("dxvkLibrary").getOrElse("")
 def ffmpegRoot = providers.gradleProperty("ffmpegRoot").getOrElse("")
+def bundledGameAssetsDir = providers.gradleProperty("bundledGameAssetsDir").getOrElse("")
 // Optional external debug keystore for reproducible builds.
 // Supply the keystore outside the source tree.
 def stableDebugKeystore = providers.gradleProperty("androidDebugKeystore")
@@ -70,9 +71,43 @@ android {
             java.srcDir(sdlRoot + "/android-project/app/src/main/java")
             res.srcDir(sdlRoot + "/android-project/app/src/main/res")
             jniLibs.srcDir "src/main/jniLibs"
+            if (!bundledGameAssetsDir.isEmpty()) {
+                // Private CI stages proprietary game data outside the checkout.
+                assets.srcDir(file(bundledGameAssetsDir))
+            }
         }
     }
     externalNativeBuild {
         cmake { path file("src/main/cpp/CMakeLists.txt"); version "3.22.1" }
     }
 }
+
+ // Optional CI guard for the privately staged archive.
+ if (!bundledGameAssetsDir.isEmpty()) {
+     def bundledGameArchive = file("${bundledGameAssetsDir}/game-data.tar.gz")
+     tasks.register("verifyBundledGameDataAsset") {
+         inputs.file(bundledGameArchive)
+         doLast {
+             if (!bundledGameArchive.isFile() || bundledGameArchive.length() <= 0L) {
+                 throw new GradleException("Missing bundled game-data asset: ${bundledGameArchive}")
+             }
+             bundledGameArchive.withInputStream { input ->
+                 byte[] signature = new byte[2]
+                 if (input.read(signature) != 2 || (signature[0] & 0xff) != 0x1f || (signature[1] & 0xff) != 0x8b) {
+                     throw new GradleException("Bundled game-data asset is not a GZIP stream: ${bundledGameArchive}")
+                 }
+             }
+             logger.lifecycle("Verified bundled game-data asset input: ${bundledGameArchive} (${bundledGameArchive.length()} bytes)")
+         }
+     }
+     tasks.named("preBuild").configure {
+         dependsOn("verifyBundledGameDataAsset")
+     }
+ }
+
+ // Generated private game data must never reuse stale asset-merge/package outputs.
+ tasks.configureEach {
+     if (name in ["mergeDebugAssets", "compressDebugAssets", "packageDebug"]) {
+         outputs.upToDateWhen { false }
+     }
+ }
