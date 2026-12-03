@@ -21,7 +21,7 @@ if ([sdlRoot, dxvkRoot, pcrecompRoot, tmGen, sdlLibrary, sdl2TtfIncludeDir, sdl2
 
 android {
     androidResources {
-        noCompress += ["gz"]
+        noCompress += ["tar"]
     }
     namespace "com.human9283.themovies"
     compileSdk 36
@@ -84,7 +84,7 @@ android {
 
  // Optional CI guard for the privately staged archive.
  if (!bundledGameAssetsDir.isEmpty()) {
-     def bundledGameArchive = file("${bundledGameAssetsDir}/game-data.tar.gz")
+     def bundledGameArchive = file("${bundledGameAssetsDir}/game-data.tar")
      tasks.register("verifyBundledGameDataAsset") {
          inputs.file(bundledGameArchive)
          doLast {
@@ -94,7 +94,7 @@ android {
              bundledGameArchive.withInputStream { input ->
                  byte[] signature = new byte[2]
                  if (input.read(signature) != 2 || (signature[0] & 0xff) != 0x1f || (signature[1] & 0xff) != 0x8b) {
-                     throw new GradleException("Bundled game-data asset is not a GZIP stream: ${bundledGameArchive}")
+                     throw new GradleException("Bundled game-data TAR asset does not contain a GZIP stream: ${bundledGameArchive}")
                  }
              }
              logger.lifecycle("Verified bundled game-data asset input: ${bundledGameArchive} (${bundledGameArchive.length()} bytes)")
