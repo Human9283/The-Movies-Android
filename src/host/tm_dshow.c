@@ -8,9 +8,9 @@
  * position, basic audio and basic video. A separate WMAsfReader module now
  * exposes IFileSourceFilter, one RGB24 output pin, pin/media-type enumerators
  * and an FFmpeg-backed frame-delivery worker. The reader and FFmpeg subset
- * were compiled and linked into the private ARM64 Android preview APK by CI
- * run 46326775436. Device-level playback and game integration remain
- * unverified; this does not imply playable media or a working main menu.
+ * are compiled and linked into the ARM64 Android preview APK. Device-level
+ * playback and game integration remain unverified; this does not imply
+ * playable media or a working main menu.
  * The startup-probe objects are implemented with real COM ownership rules:
  *
  *   CLSID_FilterGraph          IUnknown, IFilterGraph, IGraphBuilder
