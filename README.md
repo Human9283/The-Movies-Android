@@ -2,24 +2,25 @@
 
 Unofficial ARM64 Android port of *The Movies* (2005), targeting the Russian CD 1.1 release.
 
-**Status: Work in progress.** The app and native runtime are under development. A successful main-menu launch and playable gameplay have not yet been verified on Android. No public APK is available.
+**Status: Work in progress.** The Android app and native runtime are under development. The project has not yet reached a verified main-menu launch or playable gameplay on Android. No public APK is available.
 
 ## Progress
 
-_Last updated: 3 December 2026._
+_Last updated: 4 December 2026._
 
-- **Android ARM64 build:** the native application and its Android dependencies compile and link in CI.
-- **Native compatibility checks:** CI has passed the 16 KB native-library alignment check; the ASF/WMV decoder passes a host-side test.
-- **Packaging and installation:** game-data packaging and first-launch installation are still being validated.
-- **On-device status:** a verified main-menu launch and playable gameplay have not yet been demonstrated.
+- **Android ARM64 build:** the native application and Android dependencies compile and link in CI.
+- **Graphics/runtime smoke tests:** a basic SDL/Vulkan and DXVK D3D9 device/present probe has passed on an Adreno 750 device. This does not establish compatibility with the full game.
+- **Native compatibility checks:** CI passes the 16 KB native-library alignment check; the ASF/WMV decoder passes a host-side test.
+- **Bundled game-data APK:** CI has produced an ARM64 APK containing the prepared game-data archive and verified the embedded archive's SHA-256 and GZIP integrity. Automatic first-launch extraction still needs on-device confirmation.
+- **On-device game status:** an earlier run reached the game's startup/splash stage but did not reach the main menu. Stable rendering, performance and gameplay remain unverified.
 
-**The port is not ready for everyday use, and no public APK is available.**
+**The port is not ready for everyday use.** CI success and low-level graphics probes are not evidence that the game is playable.
 
 ## Build
 
 See [Build the APK](docs/ANDROID-BUILD.md) for the build instructions.
 
-The game is not included. You must own a legally obtained copy and prepare the local game-data archive using the [game-data guide](docs/GAME-DATA.md). The project does not distribute original game files, disc images or generated game data.
+The public source repository does not contain the original game files. You must own a legally obtained copy and prepare game data using the [game-data guide](docs/GAME-DATA.md). Do not upload or redistribute the resulting archive.
 
 ## Development
 
