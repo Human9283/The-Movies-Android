@@ -43,14 +43,17 @@ public final class SetupActivity extends Activity {
     }
 
     private boolean hasBundledGameArchive() {
-        try {
-            for (String name : getAssets().list("")) {
-                if ("game-data.tar".equals(name)) return true;
-            }
-        } catch (Exception ignored) {
-            // A missing or unreadable optional asset falls back to user import.
+        // Probe the exact asset directly. AssetManager.list("") is only a
+        // directory listing and must not decide whether a large bundled
+        // archive can be opened.
+        try (InputStream input = getAssets().open("game-data.tar")) {
+            int first = input.read();
+            int second = input.read();
+            return first == 0x1f && second == 0x8b;
+        } catch (Exception error) {
+            android.util.Log.w("TheMovies", "Bundled game-data asset unavailable; falling back to user import", error);
+            return false;
         }
-        return false;
     }
 
     private void showArchiveImportPrompt() {
