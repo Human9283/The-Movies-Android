@@ -20,6 +20,10 @@ public final class SetupActivity extends Activity {
         recoverPreviousInstall();
         if (validInstall()) {
             launchGame();
+            return;
+        }
+        if (hasBundledGameArchive()) {
+            installBundledGameArchive();
         } else {
             showArchiveImportPrompt();
         }
@@ -35,6 +39,17 @@ public final class SetupActivity extends Activity {
 
     private boolean validInstall() {
         return new File(gameDir, "Movies.exe").isFile() && new File(gameDir, "Data").isDirectory();
+    }
+
+    private boolean hasBundledGameArchive() {
+        try {
+            for (String name : getAssets().list("")) {
+                if ("game-data.tar".equals(name)) return true;
+            }
+        } catch (Exception ignored) {
+            // A missing or unreadable optional asset falls back to user import.
+        }
+        return false;
     }
 
     private void showArchiveImportPrompt() {
@@ -58,7 +73,19 @@ public final class SetupActivity extends Activity {
         startActivityForResult(i, PICK_GAME_ARCHIVE);
     }
 
+    private interface ArchiveOpener {
+        InputStream open() throws Exception;
+    }
+
+    private void installBundledGameArchive() {
+        installArchive(() -> getAssets().open("game-data.tar"));
+    }
+
     private void installGameArchive(Uri archiveUri) {
+        installArchive(() -> getContentResolver().openInputStream(archiveUri));
+    }
+
+    private void installArchive(ArchiveOpener opener) {
         ProgressDialog progress = new ProgressDialog(this);
         progress.setTitle("Установка The Movies");
         progress.setMessage("Проверка и распаковка игровых данных...");
@@ -70,8 +97,8 @@ public final class SetupActivity extends Activity {
 
         new Thread(() -> {
             try {
-                InputStream archive = getContentResolver().openInputStream(archiveUri);
-                if (archive == null) throw new Exception("Не удалось открыть выбранный архив");
+                InputStream archive = opener.open();
+                if (archive == null) throw new Exception("Не удалось открыть архив игровых данных");
                 BundledGameInstaller.install(this, gameDir, archive, (done, total, filesDone, totalFiles) ->
                     runOnUiThread(() -> {
                         int percent = total > 0 ? (int) Math.min(1000, done * 1000L / total) : 0;
@@ -96,7 +123,7 @@ public final class SetupActivity extends Activity {
                         .show();
                 });
             }
-        }, "external-game-archive-import").start();
+        }, "game-data-install").start();
     }
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
