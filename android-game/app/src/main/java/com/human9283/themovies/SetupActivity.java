@@ -45,7 +45,7 @@ public final class SetupActivity extends Activity {
     private boolean hasBundledGameArchive() {
         try {
             for (String name : getAssets().list("")) {
-                if ("game-data.tar.gz".equals(name)) return true;
+                if ("game-data.tar".equals(name)) return true;
             }
         } catch (Exception ignored) {
             // A missing or unreadable optional asset falls back to user import.
@@ -79,7 +79,7 @@ public final class SetupActivity extends Activity {
     }
 
     private void installBundledGameArchive() {
-        installArchive(() -> new GZIPInputStream(getAssets().open("game-data.tar.gz")));
+        installArchive(() -> new GZIPInputStream(getAssets().open("game-data.tar")));
     }
 
     private void installGameArchive(Uri archiveUri) {
