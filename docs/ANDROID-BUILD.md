@@ -373,15 +373,18 @@ generated C source is large.
 
 ## 10. Install and import game data
 
-1. Install the owner-only ARM64 APK from the private release. Its bundled
+1. From the private release, download every
+   `the-movies-android-arm64.apk.partNN` file, `join-apk.ps1`, and
+   `the-movies-android-arm64.apk.sha256` into one folder.
+2. On Windows, run
+   `powershell -ExecutionPolicy Bypass -File .\\join-apk.ps1`. The script
+   assembles the signed APK and verifies its SHA-256.
+3. Install the resulting `the-movies-android-arm64.apk`. Its embedded
    game-data archive is installed automatically on first launch.
-2. For a public or locally built APK without bundled data, prepare
+4. For a public or locally built APK without bundled data, prepare
    `game-data.tar` from your own Russian CD 1.1 installation using
-   `tools/package_user_install.py` as described in [GAME-DATA.md](GAME-DATA.md).
-3. Transfer the archive to the Android device and select it when prompted.
-4. Wait for extraction and per-file SHA-256 verification to finish. The app
-   stores the installed files in its private app storage; do not extract the
-   archive yourself.
+   `tools/package_user_install.py` as described in [GAME-DATA.md](GAME-DATA.md),
+   then transfer it to the phone and select it when prompted.
 
 Allow at least 2.2 GB of free internal app storage for the extracted game
 files, in addition to the space needed to download the archive and install
