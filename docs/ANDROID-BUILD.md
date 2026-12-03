@@ -361,7 +361,7 @@ $WORK/port/android-game/app/build/outputs/apk/debug/app-debug.apk
 
 The public source and ordinary local builds do not contain game data.
 The owner-only private CI workflow can stage the SHA-256-verified archive
-from the private game-data release as `assets/game-data.tar`. That private
+from the private game-data release as a GZIP-compressed `assets/game-data.tar.gz`. That private
 APK installs the archive automatically on first launch and verifies every
 file before activating the game directory. Public builds without the bundled
 asset retain the document-picker import fallback. Never commit game data to
