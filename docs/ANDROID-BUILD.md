@@ -69,7 +69,7 @@ java -version
 gradle --version
 ~~~
 
-Use JDK 17 and Gradle 8.13. The Android Gradle Plugin declared by the project is 8.10.1; the official compatibility table lists Gradle 8.13 as its minimum. AGP 9.6.0 is now available (November 2026), but requires Gradle 9.8.2 and Build Tools 37.0.0; this recipe deliberately retains the 8.10.1/8.13 pair rather than mixing a major build-tool migration into the native port. Upgrade AGP, Gradle, compile SDK and Build Tools together only after a separate build validation. Official references: [Android command-line tools and package checksums](https://developer.android.com/studio), [Android SDK/NDK setup](https://developer.android.com/studio/projects/install-ndk), [Gradle 8.13 checksums](https://gradle.org/release-checksums/), [AGP compatibility table](https://developer.android.com/build/releases/about-agp), and [AGP 9.6.0 release notes](https://developer.android.com/build/releases/agp-9-6-0-release-notes).
+Use JDK 17, Android Gradle Plugin 8.11.0, and Gradle 8.13. AGP 8.11.0 includes the fix for the large-asset `CompressAssetsTask` heap-exhaustion bug (fixed upstream in 8.11.0-alpha09); AGP 8.11 requires Gradle 8.13 and supports compile SDK 36. Keep the pinned Build Tools 36.0.0 for this port. References: [large-asset Gradle issue](https://issuetracker.google.com/issues/405676717), [AGP 8.11.0 release notes](https://developer.android.com/build/releases/agp-8-11-0-release-notes), [AGP/Gradle compatibility](https://developer.android.com/build/releases/about-agp), and [Gradle distribution checksums](https://gradle.org/release-checksums/).
 
 ## 2. Check out the source and pinned runtime
 
