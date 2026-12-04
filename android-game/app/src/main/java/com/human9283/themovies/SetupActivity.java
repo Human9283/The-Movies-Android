@@ -13,7 +13,6 @@ import android.os.Process;
 import android.os.SystemClock;
 import android.widget.Toast;
 import java.io.BufferedInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
