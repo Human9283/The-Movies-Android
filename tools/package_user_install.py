@@ -59,7 +59,7 @@ def main() -> int:
         if not path.is_file():
             continue
         relative = path.relative_to(game_dir).as_posix()
-        if relative == "tm_manifest.json":
+        if relative in {"tm_manifest.json", "game-manifest.json"}:
             continue
         parts = relative.split("/")
         if any(part in ("", ".", "..") for part in parts) or "\\" in relative:
@@ -93,6 +93,10 @@ def main() -> int:
         "total_bytes": total_bytes,
     }
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if manifest_path.stat().st_size > 16 * 1024 * 1024:
+        archive_path.unlink(missing_ok=True)
+        manifest_path.unlink(missing_ok=True)
+        raise SystemExit("The game manifest exceeds the Android installer limit of 16 MiB.")
 
     with tarfile.open(archive_path, "w", format=tarfile.USTAR_FORMAT) as archive:
         manifest_info = tarfile.TarInfo("game-manifest.json")
