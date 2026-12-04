@@ -245,34 +245,39 @@ void tm_host_install_crash_handlers(const char *crash_log_path) {
     }
 #else
     if (g_signal_handlers_installed) return;
-        if (crash_log_path && crash_log_path[0]) {
-            int flags = O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC;
-    #ifdef O_DSYNC
-            flags |= O_DSYNC;
-    #endif
-            g_crash_fd = open(crash_log_path, flags, 0600);
+
+    if (crash_log_path && crash_log_path[0]) {
+        int flags = O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC;
+#ifdef O_DSYNC
+        flags |= O_DSYNC;
+#endif
+        int fd = open(crash_log_path, flags, 0600);
+        g_crash_fd = fd >= 0 ? fd : STDERR_FILENO;
+    } else {
+        /* tm_host_run() passes NULL by default: retain crash diagnostics on stderr. */
+        g_crash_fd = STDERR_FILENO;
+    }
+
+    struct sigaction action;
+    memset(&action, 0, sizeof(action));
+    action.sa_sigaction = on_fatal_signal;
+    action.sa_flags = SA_SIGINFO | SA_ONSTACK;
+    sigfillset(&action.sa_mask);
+
+    static char alternate_stack[1 << 16];
+    stack_t stack = { .ss_sp = alternate_stack, .ss_size = sizeof(alternate_stack), .ss_flags = 0 };
+    if (sigaltstack(&stack, NULL) != 0) {
+        fprintf(stderr, "[crash] sigaltstack failed; using the regular thread stack\n");
+    }
+    const int signals[] = { SIGABRT, SIGSEGV, SIGBUS, SIGFPE, SIGILL };
+    for (unsigned i = 0; i < sizeof(signals) / sizeof(signals[0]); ++i) {
+        if (sigaction(signals[i], &action, NULL) != 0) {
+            fprintf(stderr, "[crash] could not install handler for signal %d\n", signals[i]);
         }
-    
-        struct sigaction action;
-        memset(&action, 0, sizeof(action));
-        action.sa_sigaction = on_fatal_signal;
-        action.sa_flags = SA_SIGINFO | SA_ONSTACK;
-        sigfillset(&action.sa_mask);
-    
-        static char alternate_stack[1 << 16];
-        stack_t stack = { .ss_sp = alternate_stack, .ss_size = sizeof(alternate_stack), .ss_flags = 0 };
-        if (sigaltstack(&stack, NULL) != 0) {
-            fprintf(stderr, "[crash] sigaltstack failed; using the regular thread stack\n");
-        }
-        const int signals[] = { SIGABRT, SIGSEGV, SIGBUS, SIGFPE, SIGILL };
-        for (unsigned i = 0; i < sizeof(signals) / sizeof(signals[0]); ++i) {
-            if (sigaction(signals[i], &action, NULL) != 0) {
-                fprintf(stderr, "[crash] could not install handler for signal %d\n", signals[i]);
-            }
-        }
-        g_signal_handlers_installed = 1;
-        fprintf(stderr, "[crash] native crash sidecar: %s\n",
-                g_crash_fd >= 0 ? crash_log_path : "(unavailable)");
+    }
+    g_signal_handlers_installed = 1;
+    fprintf(stderr, "[crash] native crash sidecar: %s\n",
+            g_crash_fd == STDERR_FILENO ? "stderr" : crash_log_path);
 #endif
 }
 
