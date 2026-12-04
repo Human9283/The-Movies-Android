@@ -4,8 +4,11 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.ProgressDialog;
 import android.content.Intent;
+import android.content.res.AssetManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
+import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.InputStream;
 import java.util.Locale;
@@ -13,6 +16,7 @@ import java.util.zip.GZIPInputStream;
 
 public final class SetupActivity extends Activity {
     private static final int PICK_GAME_ARCHIVE = 4103;
+    private static final int ARCHIVE_BUFFER_SIZE = 256 * 1024;
     private File gameDir;
 
     @Override protected void onCreate(Bundle state) {
@@ -82,11 +86,28 @@ public final class SetupActivity extends Activity {
     }
 
     private void installBundledGameArchive() {
-        installArchive(() -> new GZIPInputStream(getAssets().open("game-data.tar")));
+        installArchive(() -> {
+            InputStream asset = new BufferedInputStream(
+                getAssets().open("game-data.tar", AssetManager.ACCESS_STREAMING),
+                ARCHIVE_BUFFER_SIZE
+            );
+            try {
+                // Android's default GZIPInputStream buffer is small. A large
+                // buffered source avoids a very high number of tiny asset reads
+                // while expanding the multi-gigabyte game archive.
+                return new GZIPInputStream(asset, ARCHIVE_BUFFER_SIZE);
+            } catch (Exception error) {
+                asset.close();
+                throw error;
+            }
+        });
     }
 
     private void installGameArchive(Uri archiveUri) {
-        installArchive(() -> getContentResolver().openInputStream(archiveUri));
+        installArchive(() -> {
+            InputStream input = getContentResolver().openInputStream(archiveUri);
+            return input == null ? null : new BufferedInputStream(input, ARCHIVE_BUFFER_SIZE);
+        });
     }
 
     private void installArchive(ArchiveOpener opener) {
@@ -103,13 +124,17 @@ public final class SetupActivity extends Activity {
             try {
                 InputStream archive = opener.open();
                 if (archive == null) throw new Exception("Не удалось открыть архив игровых данных");
-                BundledGameInstaller.install(this, gameDir, archive, (done, total, filesDone, totalFiles) ->
-                    runOnUiThread(() -> {
+                final long installStartedAt = SystemClock.elapsedRealtime();
+                BundledGameInstaller.install(this, gameDir, archive,
+                    (done, total, filesDone, totalFiles, currentFile) -> runOnUiThread(() -> {
                         int percent = total > 0 ? (int) Math.min(1000, done * 1000L / total) : 0;
+                        long elapsedMs = Math.max(1L, SystemClock.elapsedRealtime() - installStartedAt);
+                        double speedMiB = done / (1024.0 * 1024.0) / (elapsedMs / 1000.0);
                         progress.setProgress(percent);
                         progress.setMessage(String.format(Locale.US,
-                            "Распаковка и проверка: %d%% (%d/%d файлов)",
-                            percent / 10, filesDone, totalFiles));
+                            "Распаковка и проверка: %d%% (%d/%d файлов)\n%.1f МиБ/с\n%s",
+                            percent / 10, filesDone, totalFiles, speedMiB,
+                            currentFile == null ? "" : currentFile));
                     }));
                 runOnUiThread(() -> {
                     progress.dismiss();
