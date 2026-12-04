@@ -356,5 +356,4 @@ public final class CrashDiagnostics {
         zip.write(content.getBytes(StandardCharsets.UTF_8));
         zip.closeEntry();
     }
-
-
+}
