@@ -104,9 +104,8 @@ public final class CrashDiagnostics {
                 if (records == null || records.isEmpty()) {
                     writer.println("No historical process-exit records were returned.");
                 } else {
-                    int recordIndex = 0;
+                    ApplicationExitInfo traceRecord = null;
                     for (ApplicationExitInfo record : records) {
-                        boolean latestExit = recordIndex++ == 0;
                         writer.println();
                         writer.println("timestamp=" + timestamp(record.getTimestamp()));
                         writer.println("reason=" + reasonName(record.getReason())
@@ -116,27 +115,34 @@ public final class CrashDiagnostics {
                         writer.println("status_or_signal=" + record.getStatus());
                         writer.println("description=" + record.getDescription());
                         writer.println("pss_kb=" + record.getPss() + " rss_kb=" + record.getRss());
-
-                        String traceName = "system-trace-" + record.getTimestamp()
-                            + "-" + record.getPid()
-                            + (record.getReason() == ApplicationExitInfo.REASON_CRASH_NATIVE
-                                ? ".tombstone.pb" : ".trace");
-                        if (!latestExit) {
-                            writer.println("trace_file=not fetched for older history entry");
-                            continue;
+                        if (traceRecord == null
+                                && (record.getReason() == ApplicationExitInfo.REASON_CRASH_NATIVE
+                                    || record.getReason() == ApplicationExitInfo.REASON_ANR)) {
+                            traceRecord = record;
                         }
-                        try (InputStream trace = record.getTraceInputStream()) {
+                    }
+                    if (traceRecord != null) {
+                        String traceName = "system-trace-" + traceRecord.getTimestamp()
+                            + "-" + traceRecord.getPid()
+                            + (traceRecord.getReason() == ApplicationExitInfo.REASON_CRASH_NATIVE
+                                ? ".tombstone.pb" : ".trace");
+                        try (InputStream trace = traceRecord.getTraceInputStream()) {
                             if (trace != null) {
                                 long saved = copyLimited(trace, new File(directory, traceName), MAX_TRACE_BYTES);
+                                writer.println();
                                 writer.println("trace_file=" + traceName);
                                 writer.println("trace_bytes_saved=" + saved);
                                 if (saved == MAX_TRACE_BYTES) writer.println("trace_note=limited to 16 MiB");
                             } else {
+                                writer.println();
                                 writer.println("trace_file=unavailable (Android may have evicted it or no trace was produced)");
                             }
                         } catch (Exception traceError) {
                             writer.println("trace_error=" + traceError);
                         }
+                    } else {
+                        writer.println();
+                        writer.println("trace_file=not requested (no native crash or ANR in recent history)");
                     }
                 }
             }
