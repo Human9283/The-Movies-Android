@@ -3,14 +3,22 @@ package com.human9283.themovies;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.ProgressDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.res.AssetManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Process;
 import android.os.SystemClock;
+import android.widget.Toast;
 import java.io.BufferedInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.InputStream;
+import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.zip.GZIPInputStream;
 
@@ -24,7 +32,11 @@ public final class SetupActivity extends Activity {
         gameDir = new File(getFilesDir(), "game");
         recoverPreviousInstall();
         if (validInstall()) {
-            launchGame();
+            if (hasPreviousIncompleteLaunch()) {
+                showLaunchRecoveryDialog();
+            } else {
+                launchGame();
+            }
             return;
         }
         if (hasBundledGameArchive()) {
@@ -44,6 +56,112 @@ public final class SetupActivity extends Activity {
 
     private boolean validInstall() {
         return new File(gameDir, "Movies.exe").isFile() && new File(gameDir, "Data").isDirectory();
+    }
+
+    private File launchMarker() {
+        return new File(getFilesDir(), "game-launch-active");
+    }
+
+    private boolean hasPreviousIncompleteLaunch() {
+        File marker = launchMarker();
+        if (!marker.isFile()) return false;
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                new java.io.InputStreamReader(new FileInputStream(marker), StandardCharsets.UTF_8))) {
+            String pidLine = reader.readLine();
+            String stateLine = reader.readLine();
+            long previousPid = -1;
+            if (pidLine != null && pidLine.startsWith("pid=")) {
+                previousPid = Long.parseLong(pidLine.substring(4).trim());
+            }
+            boolean failedExit = "state=failed".equals(stateLine);
+            return failedExit || previousPid != Process.myPid();
+        } catch (Exception error) {
+            android.util.Log.w("TheMovies", "Could not read previous game-launch marker", error);
+            return true;
+        }
+    }
+
+    private void showLaunchRecoveryDialog() {
+        File logFile = new File(new File(getFilesDir(), "logs"), "native.log");
+        String logInfo = logFile.isFile()
+            ? String.format(Locale.US, "Журнал: files/logs/native.log (%.1f КиБ).",
+                logFile.length() / 1024.0)
+            : "Нативный журнал пока не создан.";
+        new AlertDialog.Builder(this)
+            .setTitle("Предыдущий запуск The Movies завершился некорректно")
+            .setMessage("Игровые данные сохранены. Android не предлагает очистку кэша автоматически после каждого сбоя.\n\n"
+                + logInfo + "\n\nМожно повторить запуск, скопировать журнал ошибки или очистить только временный кэш приложения. "
+                + "Установленные игровые файлы и пользовательские данные при этом не удаляются.")
+            .setItems(new String[] {
+                "Повторить запуск",
+                "Скопировать журнал ошибки",
+                "Очистить временный кэш и повторить",
+                "Выход"
+            }, (dialog, which) -> {
+                if (which == 0) {
+                    launchMarker().delete();
+                    launchGame();
+                } else if (which == 1) {
+                    copyNativeLog();
+                } else if (which == 2) {
+                    clearDirectoryContents(getCacheDir());
+                    clearDirectoryContents(getCodeCacheDir());
+                    launchMarker().delete();
+                    Toast.makeText(this, "Временный кэш очищен; игровые файлы сохранены",
+                        Toast.LENGTH_LONG).show();
+                    launchGame();
+                } else {
+                    finish();
+                }
+            })
+            .setCancelable(false)
+            .show();
+    }
+
+    private void copyNativeLog() {
+        File logFile = new File(new File(getFilesDir(), "logs"), "native.log");
+        String report = readNativeLogTail(logFile);
+        ClipboardManager clipboard = (ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+        if (clipboard == null) {
+            Toast.makeText(this, "Не удалось открыть буфер обмена", Toast.LENGTH_LONG).show();
+            return;
+        }
+        clipboard.setPrimaryClip(ClipData.newPlainText("The Movies native.log", report));
+        Toast.makeText(this, "Последняя часть native.log скопирована", Toast.LENGTH_LONG).show();
+    }
+
+    private String readNativeLogTail(File file) {
+        if (!file.isFile()) return "files/logs/native.log не найден.";
+        final int maxBytes = 256 * 1024;
+        try (RandomAccessFile input = new RandomAccessFile(file, "r")) {
+            long length = input.length();
+            long start = Math.max(0, length - maxBytes);
+            input.seek(start);
+            byte[] bytes = new byte[(int)(length - start)];
+            input.readFully(bytes);
+            return "The Movies native.log (последние " + bytes.length + " байт из "
+                + length + ")\n\n" + new String(bytes, StandardCharsets.UTF_8);
+        } catch (Exception error) {
+            return "Не удалось прочитать native.log: " + error;
+        }
+    }
+
+    private void clearDirectoryContents(File directory) {
+        File[] children = directory.listFiles();
+        if (children == null) return;
+        for (File child : children) deleteRecursively(child);
+    }
+
+    private void deleteRecursively(File file) {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) {
+                for (File child : children) deleteRecursively(child);
+            }
+        }
+        if (file.exists() && !file.delete()) {
+            android.util.Log.w("TheMovies", "Could not delete temporary cache entry: " + file);
+        }
     }
 
     private boolean hasBundledGameArchive() {
