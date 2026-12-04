@@ -104,7 +104,9 @@ public final class CrashDiagnostics {
                 if (records == null || records.isEmpty()) {
                     writer.println("No historical process-exit records were returned.");
                 } else {
+                    int recordIndex = 0;
                     for (ApplicationExitInfo record : records) {
+                        boolean latestExit = recordIndex++ == 0;
                         writer.println();
                         writer.println("timestamp=" + timestamp(record.getTimestamp()));
                         writer.println("reason=" + reasonName(record.getReason())
@@ -119,6 +121,10 @@ public final class CrashDiagnostics {
                             + "-" + record.getPid()
                             + (record.getReason() == ApplicationExitInfo.REASON_CRASH_NATIVE
                                 ? ".tombstone.pb" : ".trace");
+                        if (!latestExit) {
+                            writer.println("trace_file=not fetched for older history entry");
+                            continue;
+                        }
                         try (InputStream trace = record.getTraceInputStream()) {
                             if (trace != null) {
                                 long saved = copyLimited(trace, new File(directory, traceName), MAX_TRACE_BYTES);
