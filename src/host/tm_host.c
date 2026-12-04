@@ -219,8 +219,7 @@ static void on_fatal_signal(int sig, siginfo_t *si, void *uc) {
     crash_append_hex(line, &length, (uint32_t)g_crash_guest_entries, 8);
     crash_append_literal(line, &length, " guest_distinct=");
     crash_append_hex(line, &length, (uint32_t)g_crash_guest_distinct, 8);
-    crash_append_literal(line, &length, " guest_esp=");
-    crash_append_hex(line, &length, 0u, 8);
+    crash_append_literal(line, &length, " guest_stack=see_Android_tombstone");
     line[length++] = '\n';
     if (g_crash_fd >= 0) {
         ssize_t ignored = write(g_crash_fd, line, length);
