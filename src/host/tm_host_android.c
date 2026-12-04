@@ -110,5 +110,32 @@ int SDL_main(int argc, char **argv) {
         .d3d9_backend = "dxvk",
         .watchdog_seconds = 0
     };
-    return tm_host_run(&options);
+
+    /* GameActivity creates this marker before SDL loads the native libraries.
+     * A signal/abort leaves it behind; a normal return updates or removes it
+     * so SetupActivity can offer useful recovery choices on the next launch. */
+    char marker[PATH_MAX];
+    if (snprintf(marker, sizeof(marker), "%s/game-launch-active", root) >= (int)sizeof(marker)) {
+        marker[0] = '\0';
+    }
+
+    int result = tm_host_run(&options);
+    if (marker[0]) {
+        if (result == 0) {
+            if (remove(marker) == 0) {
+                fprintf(stderr, "[android] normal game exit; cleared launch marker\n");
+            }
+        } else {
+            FILE *state = fopen(marker, "w");
+            if (state) {
+                fprintf(state, "pid=%ld\\nstate=failed\\nexit_code=%d\\n", (long)getpid(), result);
+                fclose(state);
+                fprintf(stderr, "[android] host returned %d; recovery marker retained\n", result);
+            } else {
+                fprintf(stderr, "[android] host returned %d; cannot update recovery marker: %s\n",
+                        result, strerror(errno));
+            }
+        }
+    }
+    return result;
 }
