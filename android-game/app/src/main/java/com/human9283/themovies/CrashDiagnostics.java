@@ -57,6 +57,22 @@ public final class CrashDiagnostics {
         }
     }
 
+    /** Starts a separately identifiable Java/SDL launch session. */
+    public static synchronized void beginGameSession(Context context) {
+        File directory = logDirectory(context);
+        if (!directory.isDirectory() && !directory.mkdirs()) {
+            Log.e(TAG, "Cannot create diagnostics directory: " + directory);
+            return;
+        }
+        File current = new File(directory, "bootstrap.log");
+        File previous = new File(directory, "bootstrap-previous.log");
+        if (current.isFile() && !current.renameTo(previous)) {
+            Log.w(TAG, "Could not rotate previous bootstrap log");
+        }
+        append(context, "bootstrap.log", "Game session started; pid="
+            + android.os.Process.myPid() + "; sdk=" + Build.VERSION.SDK_INT);
+    }
+
     public static void installJavaExceptionHandler(Context context) {
         final Context app = context.getApplicationContext();
         final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
@@ -185,7 +201,7 @@ public final class CrashDiagnostics {
         File directory = logDirectory(context);
         String[] important = {
             "native.log", "native-previous.log", "bootstrap.log",
-            "java-crash.log", "android-exit-history.txt"
+            "bootstrap-previous.log", "java-crash.log", "android-exit-history.txt"
         };
         for (String name : important) {
             File file = new File(directory, name);
