@@ -24,8 +24,8 @@ public final class GameActivity extends SDLActivity {
 
     private void writeLaunchMarker() {
         File marker = new File(getFilesDir(), "game-launch-active");
-        String contents = "pid=" + Process.myPid() + "\\nstate=running\\n"
-            + "started_at_ms=" + System.currentTimeMillis() + "\\n";
+        String contents = "pid=" + Process.myPid() + "\nstate=running\n"
+            + "started_at_ms=" + System.currentTimeMillis() + "\n";
         try (FileOutputStream output = new FileOutputStream(marker, false)) {
             output.write(contents.getBytes(StandardCharsets.UTF_8));
             output.getFD().sync();
