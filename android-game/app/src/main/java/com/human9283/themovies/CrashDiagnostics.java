@@ -1,5 +1,7 @@
 package com.human9283.themovies;
 
+import android.app.ActivityManager;
+import android.app.ApplicationExitInfo;
 import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
@@ -21,6 +23,7 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.List;
 import java.util.TimeZone;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -176,6 +179,22 @@ public final class CrashDiagnostics {
             + (timestamp == null ? "" : ", " + timestamp);
     }
 
+    private static void writeText(File destination, String content) {
+        File parent = destination.getParentFile();
+        if (parent != null && !parent.isDirectory()) parent.mkdirs();
+        try (FileOutputStream output = new FileOutputStream(destination, false)) {
+            output.write(content.getBytes(StandardCharsets.UTF_8));
+        } catch (IOException error) {
+            Log.e(TAG, "Could not write " + destination, error);
+        }
+    }
+
+    private static String timestamp(long millis) {
+        SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US);
+        format.setTimeZone(TimeZone.getDefault());
+        return format.format(new Date(millis));
+    }
+
     /** APIs and types introduced in Android 11 (API 30). */
     private static class Api30Impl {
         private static final int MAX_EXIT_RECORDS = 8;
@@ -260,23 +279,7 @@ public final class CrashDiagnostics {
             }
             return copied;
         }
-    
-        private static void writeText(File destination, String content) {
-            File parent = destination.getParentFile();
-            if (parent != null && !parent.isDirectory()) parent.mkdirs();
-            try (FileOutputStream output = new FileOutputStream(destination, false)) {
-                output.write(content.getBytes(StandardCharsets.UTF_8));
-            } catch (IOException error) {
-                Log.e(TAG, "Could not write " + destination, error);
-            }
-        }
-    
-        private static String timestamp(long millis) {
-            SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US);
-            format.setTimeZone(TimeZone.getDefault());
-            return format.format(new Date(millis));
-        }
-    
+
         private static String reasonName(int reason) {
             switch (reason) {
                 case ApplicationExitInfo.REASON_EXIT_SELF: return "EXIT_SELF";
@@ -294,7 +297,6 @@ public final class CrashDiagnostics {
                 default: return "UNKNOWN";
             }
         }
-    }
     }
 
     public static void exportTo(Context context, Uri destination) throws IOException {
