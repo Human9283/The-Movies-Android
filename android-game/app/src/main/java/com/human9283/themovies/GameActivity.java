@@ -40,8 +40,9 @@ public final class GameActivity extends SDLActivity {
     }
 
     @Override protected void onResume() {
+        CrashDiagnostics.append(this, "bootstrap.log", "GameActivity.onResume begin");
         super.onResume();
-        CrashDiagnostics.append(this, "bootstrap.log", "GameActivity.onResume");
+        CrashDiagnostics.append(this, "bootstrap.log", "GameActivity.onResume complete");
     }
 
     @Override protected void onPause() {
