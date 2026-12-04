@@ -61,9 +61,11 @@ static uint64_t g_t0;
 static uint32_t g_entries;          /* every RECOMP_ENTER */
 static uint32_t g_distinct;         /* distinct VAs entered */
 static uint8_t *g_seen;             /* one bit per 2 bytes of the image's code range */
-static int g_crash_fd = -1;
+static volatile sig_atomic_t g_crash_fd = -1;
 static int g_signal_handlers_installed;
-static struct sigaction g_default_sigaction;
+static volatile sig_atomic_t g_crash_guest_func;
+static volatile sig_atomic_t g_crash_guest_entries;
+static volatile sig_atomic_t g_crash_guest_distinct;
 #define SEEN_LO 0x00400000u
 #define SEEN_HI 0x01100000u
 
@@ -75,6 +77,9 @@ static void on_enter(uint32_t va) {
         uint32_t bit = (va - SEEN_LO) >> 1;
         if (!(g_seen[bit >> 3] & (1u << (bit & 7)))) { g_seen[bit >> 3] |= (uint8_t)(1u << (bit & 7)); g_distinct++; }
     }
+    g_crash_guest_func = (sig_atomic_t)va;
+    g_crash_guest_entries = (sig_atomic_t)g_entries;
+    g_crash_guest_distinct = (sig_atomic_t)g_distinct;
     if (va == TM_WINMAIN_VA) {
         fprintf(stderr, "[poc] WinMain 0x%08X entered: %.1f ms, %u function entries, %u distinct functions\n",
                 va, ms_since_start(), g_entries, g_distinct);
@@ -209,13 +214,13 @@ static void on_fatal_signal(int sig, siginfo_t *si, void *uc) {
     crash_append_hex(line, &length, (uint64_t)(uintptr_t)(si ? si->si_addr : NULL),
                      (unsigned)(sizeof(uintptr_t) * 2u));
     crash_append_literal(line, &length, " guest_function=");
-    crash_append_hex(line, &length, g_cur_func, 8);
+    crash_append_hex(line, &length, (uint32_t)g_crash_guest_func, 8);
     crash_append_literal(line, &length, " guest_entries=");
-    crash_append_hex(line, &length, g_entries, 8);
+    crash_append_hex(line, &length, (uint32_t)g_crash_guest_entries, 8);
     crash_append_literal(line, &length, " guest_distinct=");
-    crash_append_hex(line, &length, g_distinct, 8);
+    crash_append_hex(line, &length, (uint32_t)g_crash_guest_distinct, 8);
     crash_append_literal(line, &length, " guest_esp=");
-    crash_append_hex(line, &length, g_esp, 8);
+    crash_append_hex(line, &length, 0u, 8);
     line[length++] = '\n';
     if (g_crash_fd >= 0) {
         ssize_t ignored = write(g_crash_fd, line, length);
@@ -223,7 +228,9 @@ static void on_fatal_signal(int sig, siginfo_t *si, void *uc) {
     }
 
     /* Re-raise with the default disposition; do not swallow the crash with _exit(). */
-    sigaction(sig, &g_default_sigaction, NULL);
+    struct sigaction default_action = {0};
+    default_action.sa_handler = SIG_DFL;
+    sigaction(sig, &default_action, NULL);
     raise(sig);
 }
 
@@ -236,10 +243,6 @@ void tm_host_install_crash_handlers(const char *crash_log_path) {
 #endif
         g_crash_fd = open(crash_log_path, flags, 0600);
     }
-
-    memset(&g_default_sigaction, 0, sizeof(g_default_sigaction));
-    g_default_sigaction.sa_handler = SIG_DFL;
-    sigemptyset(&g_default_sigaction.sa_mask);
 
     struct sigaction action;
     memset(&action, 0, sizeof(action));
