@@ -1,7 +1,5 @@
 package com.human9283.themovies;
 
-import android.app.ActivityManager;
-import android.app.ApplicationExitInfo;
 import android.content.Context;
 import android.content.pm.PackageInfo;
 import android.net.Uri;
@@ -22,7 +20,6 @@ import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
 import java.util.zip.ZipEntry;
@@ -31,8 +28,6 @@ import java.util.zip.ZipOutputStream;
 /** Private, user-exportable Android and native runtime diagnostics. */
 public final class CrashDiagnostics {
     private static final String TAG = "TheMovies";
-    private static final int MAX_EXIT_RECORDS = 8;
-    private static final long MAX_TRACE_BYTES = 16L * 1024L * 1024L;
     private static final long MAX_FILE_BYTES = 8L * 1024L * 1024L;
     private static final long MAX_ARCHIVE_BYTES = 32L * 1024L * 1024L;
 
@@ -95,77 +90,15 @@ public final class CrashDiagnostics {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             append(context, "android-exit-history.txt",
                 "ApplicationExitInfo is unavailable before Android 11 (API 30).");
-            writeDeviceInfo(context);
-            return;
-        }
-        File directory = logDirectory(context);
-        if (!directory.isDirectory() && !directory.mkdirs()) {
-            Log.e(TAG, "Cannot create diagnostics directory: " + directory);
-            return;
-        }
-        ActivityManager manager = (ActivityManager)context.getSystemService(Context.ACTIVITY_SERVICE);
-        if (manager == null) {
-            append(context, "android-exit-history.txt", "ActivityManager unavailable.");
-            writeDeviceInfo(context);
-            return;
-        }
-
-        try {
-            List<ApplicationExitInfo> records = manager.getHistoricalProcessExitReasons(
-                context.getPackageName(), 0, MAX_EXIT_RECORDS);
-            File history = new File(directory, "android-exit-history.txt");
-            try (PrintWriter writer = new PrintWriter(new OutputStreamWriter(
-                    new FileOutputStream(history, false), StandardCharsets.UTF_8))) {
-                writer.println("Android historical process exits for " + context.getPackageName());
-                writer.println("Collected: " + timestamp(System.currentTimeMillis()));
-                if (records == null || records.isEmpty()) {
-                    writer.println("No historical process-exit records were returned.");
-                } else {
-                    ApplicationExitInfo traceRecord = null;
-                    for (ApplicationExitInfo record : records) {
-                        writer.println();
-                        writer.println("timestamp=" + timestamp(record.getTimestamp()));
-                        writer.println("reason=" + reasonName(record.getReason())
-                            + " (" + record.getReason() + ")");
-                        writer.println("pid=" + record.getPid());
-                        writer.println("process=" + record.getProcessName());
-                        writer.println("status_or_signal=" + record.getStatus());
-                        writer.println("description=" + record.getDescription());
-                        writer.println("pss_kb=" + record.getPss() + " rss_kb=" + record.getRss());
-                        if (traceRecord == null
-                                && (record.getReason() == ApplicationExitInfo.REASON_CRASH_NATIVE
-                                    || record.getReason() == ApplicationExitInfo.REASON_ANR)) {
-                            traceRecord = record;
-                        }
-                    }
-                    if (traceRecord != null) {
-                        String traceName = "system-trace-" + traceRecord.getTimestamp()
-                            + "-" + traceRecord.getPid()
-                            + (traceRecord.getReason() == ApplicationExitInfo.REASON_CRASH_NATIVE
-                                ? ".tombstone.pb" : ".trace");
-                        try (InputStream trace = traceRecord.getTraceInputStream()) {
-                            if (trace != null) {
-                                long saved = copyLimited(trace, new File(directory, traceName), MAX_TRACE_BYTES);
-                                writer.println();
-                                writer.println("trace_file=" + traceName);
-                                writer.println("trace_bytes_saved=" + saved);
-                                if (saved == MAX_TRACE_BYTES) writer.println("trace_note=limited to 16 MiB");
-                            } else {
-                                writer.println();
-                                writer.println("trace_file=unavailable (Android may have evicted it or no trace was produced)");
-                            }
-                        } catch (Exception traceError) {
-                            writer.println("trace_error=" + traceError);
-                        }
-                    } else {
-                        writer.println();
-                        writer.println("trace_file=not requested (no native crash or ANR in recent history)");
-                    }
-                }
+        } else {
+            File directory = logDirectory(context);
+            if (!directory.isDirectory() && !directory.mkdirs()) {
+                Log.e(TAG, "Cannot create diagnostics directory: " + directory);
+            } else {
+                /* Keep API-30-only platform references in a version-specific class.
+                 * The class is not loaded on API 24-29, avoiding verifier failures. */
+                Api30Impl.capture(context, directory);
             }
-        } catch (Exception error) {
-            Log.e(TAG, "Could not query Android process-exit history", error);
-            append(context, "android-exit-history.txt", "Query failed: " + error);
         }
         writeDeviceInfo(context);
     }
@@ -243,6 +176,127 @@ public final class CrashDiagnostics {
             + (timestamp == null ? "" : ", " + timestamp);
     }
 
+    /** APIs and types introduced in Android 11 (API 30). */
+    private static class Api30Impl {
+        private static final int MAX_EXIT_RECORDS = 8;
+        private static final long MAX_TRACE_BYTES = 16L * 1024L * 1024L;
+
+        static void capture(Context context, File directory) {
+            ActivityManager manager = (ActivityManager)context.getSystemService(Context.ACTIVITY_SERVICE);
+            if (manager == null) {
+                append(context, "android-exit-history.txt", "ActivityManager unavailable.");
+                return;
+            }
+
+            try {
+                List<ApplicationExitInfo> records = manager.getHistoricalProcessExitReasons(
+                    context.getPackageName(), 0, MAX_EXIT_RECORDS);
+                File history = new File(directory, "android-exit-history.txt");
+                try (PrintWriter writer = new PrintWriter(new OutputStreamWriter(
+                        new FileOutputStream(history, false), StandardCharsets.UTF_8))) {
+                    writer.println("Android historical process exits for " + context.getPackageName());
+                    writer.println("Collected: " + timestamp(System.currentTimeMillis()));
+                    if (records == null || records.isEmpty()) {
+                        writer.println("No historical process-exit records were returned.");
+                    } else {
+                        ApplicationExitInfo traceRecord = null;
+                        for (ApplicationExitInfo record : records) {
+                            writer.println();
+                            writer.println("timestamp=" + timestamp(record.getTimestamp()));
+                            writer.println("reason=" + reasonName(record.getReason())
+                                + " (" + record.getReason() + ")");
+                            writer.println("pid=" + record.getPid());
+                            writer.println("process=" + record.getProcessName());
+                            writer.println("status_or_signal=" + record.getStatus());
+                            writer.println("description=" + record.getDescription());
+                            writer.println("pss_kb=" + record.getPss() + " rss_kb=" + record.getRss());
+                            if (traceRecord == null
+                                    && (record.getReason() == ApplicationExitInfo.REASON_CRASH_NATIVE
+                                        || record.getReason() == ApplicationExitInfo.REASON_ANR)) {
+                                traceRecord = record;
+                            }
+                        }
+                        if (traceRecord != null) {
+                            String traceName = "system-trace-" + traceRecord.getTimestamp()
+                                + "-" + traceRecord.getPid()
+                                + (traceRecord.getReason() == ApplicationExitInfo.REASON_CRASH_NATIVE
+                                    ? ".tombstone.pb" : ".trace");
+                            try (InputStream trace = traceRecord.getTraceInputStream()) {
+                                if (trace != null) {
+                                    long saved = copyLimited(trace, new File(directory, traceName), MAX_TRACE_BYTES);
+                                    writer.println();
+                                    writer.println("trace_file=" + traceName);
+                                    writer.println("trace_bytes_saved=" + saved);
+                                    if (saved == MAX_TRACE_BYTES) writer.println("trace_note=limited to 16 MiB");
+                                } else {
+                                    writer.println();
+                                    writer.println("trace_file=unavailable (Android may have evicted it or no trace was produced)");
+                                }
+                            } catch (Exception traceError) {
+                                writer.println("trace_error=" + traceError);
+                            }
+                        } else {
+                            writer.println();
+                            writer.println("trace_file=not requested (no native crash or ANR in recent history)");
+                        }
+                    }
+                }
+            } catch (Exception error) {
+                Log.e(TAG, "Could not query Android process-exit history", error);
+                append(context, "android-exit-history.txt", "Query failed: " + error);
+            }
+        }
+
+        private static long copyLimited(InputStream input, File destination, long limit) throws IOException {
+            long copied = 0;
+            try (OutputStream output = new BufferedOutputStream(new FileOutputStream(destination, false))) {
+                byte[] buffer = new byte[32 * 1024];
+                while (copied < limit) {
+                    int count = input.read(buffer, 0, (int)Math.min(buffer.length, limit - copied));
+                    if (count < 0) break;
+                    output.write(buffer, 0, count);
+                    copied += count;
+                }
+            }
+            return copied;
+        }
+    
+        private static void writeText(File destination, String content) {
+            File parent = destination.getParentFile();
+            if (parent != null && !parent.isDirectory()) parent.mkdirs();
+            try (FileOutputStream output = new FileOutputStream(destination, false)) {
+                output.write(content.getBytes(StandardCharsets.UTF_8));
+            } catch (IOException error) {
+                Log.e(TAG, "Could not write " + destination, error);
+            }
+        }
+    
+        private static String timestamp(long millis) {
+            SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US);
+            format.setTimeZone(TimeZone.getDefault());
+            return format.format(new Date(millis));
+        }
+    
+        private static String reasonName(int reason) {
+            switch (reason) {
+                case ApplicationExitInfo.REASON_EXIT_SELF: return "EXIT_SELF";
+                case ApplicationExitInfo.REASON_SIGNALED: return "SIGNALED";
+                case ApplicationExitInfo.REASON_LOW_MEMORY: return "LOW_MEMORY";
+                case ApplicationExitInfo.REASON_CRASH: return "CRASH";
+                case ApplicationExitInfo.REASON_CRASH_NATIVE: return "CRASH_NATIVE";
+                case ApplicationExitInfo.REASON_ANR: return "ANR";
+                case ApplicationExitInfo.REASON_INITIALIZATION_FAILURE: return "INITIALIZATION_FAILURE";
+                case ApplicationExitInfo.REASON_DEPENDENCY_DIED: return "DEPENDENCY_DIED";
+                case ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE: return "EXCESSIVE_RESOURCE_USAGE";
+                case ApplicationExitInfo.REASON_USER_REQUESTED: return "USER_REQUESTED";
+                case ApplicationExitInfo.REASON_USER_STOPPED: return "USER_STOPPED";
+                case ApplicationExitInfo.REASON_OTHER: return "OTHER";
+                default: return "UNKNOWN";
+            }
+        }
+    }
+    }
+
     public static void exportTo(Context context, Uri destination) throws IOException {
         OutputStream raw = context.getContentResolver().openOutputStream(destination, "w");
         if (raw == null) throw new IOException("Android did not open the selected destination");
@@ -301,51 +355,4 @@ public final class CrashDiagnostics {
         zip.closeEntry();
     }
 
-    private static long copyLimited(InputStream input, File destination, long limit) throws IOException {
-        long copied = 0;
-        try (OutputStream output = new BufferedOutputStream(new FileOutputStream(destination, false))) {
-            byte[] buffer = new byte[32 * 1024];
-            while (copied < limit) {
-                int count = input.read(buffer, 0, (int)Math.min(buffer.length, limit - copied));
-                if (count < 0) break;
-                output.write(buffer, 0, count);
-                copied += count;
-            }
-        }
-        return copied;
-    }
 
-    private static void writeText(File destination, String content) {
-        File parent = destination.getParentFile();
-        if (parent != null && !parent.isDirectory()) parent.mkdirs();
-        try (FileOutputStream output = new FileOutputStream(destination, false)) {
-            output.write(content.getBytes(StandardCharsets.UTF_8));
-        } catch (IOException error) {
-            Log.e(TAG, "Could not write " + destination, error);
-        }
-    }
-
-    private static String timestamp(long millis) {
-        SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS Z", Locale.US);
-        format.setTimeZone(TimeZone.getDefault());
-        return format.format(new Date(millis));
-    }
-
-    private static String reasonName(int reason) {
-        switch (reason) {
-            case ApplicationExitInfo.REASON_EXIT_SELF: return "EXIT_SELF";
-            case ApplicationExitInfo.REASON_SIGNALED: return "SIGNALED";
-            case ApplicationExitInfo.REASON_LOW_MEMORY: return "LOW_MEMORY";
-            case ApplicationExitInfo.REASON_CRASH: return "CRASH";
-            case ApplicationExitInfo.REASON_CRASH_NATIVE: return "CRASH_NATIVE";
-            case ApplicationExitInfo.REASON_ANR: return "ANR";
-            case ApplicationExitInfo.REASON_INITIALIZATION_FAILURE: return "INITIALIZATION_FAILURE";
-            case ApplicationExitInfo.REASON_DEPENDENCY_DIED: return "DEPENDENCY_DIED";
-            case ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE: return "EXCESSIVE_RESOURCE_USAGE";
-            case ApplicationExitInfo.REASON_USER_REQUESTED: return "USER_REQUESTED";
-            case ApplicationExitInfo.REASON_USER_STOPPED: return "USER_STOPPED";
-            case ApplicationExitInfo.REASON_OTHER: return "OTHER";
-            default: return "UNKNOWN";
-        }
-    }
-}
