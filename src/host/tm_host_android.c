@@ -41,14 +41,22 @@ static int tm_is_directory(const char *path) {
 }
 
 static void tm_android_redirect_stdio(const char *root) {
-    char log_dir[PATH_MAX], log_file[PATH_MAX];
+    char log_dir[PATH_MAX], log_file[PATH_MAX], previous_file[PATH_MAX];
     if (snprintf(log_dir, sizeof(log_dir), "%s/logs", root) >= (int)sizeof(log_dir) ||
-        snprintf(log_file, sizeof(log_file), "%s/native.log", log_dir) >= (int)sizeof(log_file)) {
+        snprintf(log_file, sizeof(log_file), "%s/native.log", log_dir) >= (int)sizeof(log_file) ||
+        snprintf(previous_file, sizeof(previous_file), "%s/native-previous.log", log_dir) >= (int)sizeof(previous_file)) {
         return;
     }
     if (!tm_mkdirs(log_dir)) return;
-    if (freopen(log_file, "a", stdout)) setvbuf(stdout, NULL, _IOLBF, 0);
+
+    /* Keep one complete prior SDL/native session while starting a clean log. */
+    int append_current = 0;
+    if (rename(log_file, previous_file) != 0 && errno != ENOENT) append_current = 1;
+    const char *mode = append_current ? "a" : "w";
+    if (freopen(log_file, mode, stdout)) setvbuf(stdout, NULL, _IOLBF, 0);
     if (freopen(log_file, "a", stderr)) setvbuf(stderr, NULL, _IOLBF, 0);
+    fprintf(stderr, "[android] native log session started; pid=%ld; previous log %s\n",
+            (long)getpid(), append_current ? "could not be rotated" : "preserved as native-previous.log");
 }
 
 int SDL_main(int argc, char **argv) {
