@@ -196,10 +196,34 @@ public final class CrashDiagnostics {
                     .append(", изменён ").append(timestamp(file.lastModified())).append('\n');
             }
         }
+        summary.append("Последнее завершение: ").append(latestExitSummary(directory)).append('\n');
         File[] traces = directory.listFiles((dir, name) -> name.startsWith("system-trace-"));
         summary.append("Системные tombstone/trace-файлы: ").append(traces == null ? 0 : traces.length)
             .append("\nФатальные сигналы обрабатывает Android debuggerd; экспортируется ApplicationExitInfo.");
         return summary.toString();
+    }
+
+    private static String latestExitSummary(File directory) {
+        File history = new File(directory, "android-exit-history.txt");
+        if (!history.isFile()) return "данных пока нет";
+        String timestamp = null;
+        String reason = null;
+        String status = null;
+        try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                new java.io.InputStreamReader(new FileInputStream(history), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (timestamp == null && line.startsWith("timestamp=")) timestamp = line.substring(10);
+                else if (reason == null && line.startsWith("reason=")) reason = line.substring(7);
+                else if (status == null && line.startsWith("status_or_signal=")) status = line.substring(17);
+                if (timestamp != null && reason != null && status != null) break;
+            }
+        } catch (IOException error) {
+            return "не удалось прочитать историю: " + error.getMessage();
+        }
+        if (reason == null) return "Android не вернул сведения о предыдущем завершении";
+        return reason + (status == null ? "" : ", status/signal=" + status)
+            + (timestamp == null ? "" : ", " + timestamp);
     }
 
     public static void exportTo(Context context, Uri destination) throws IOException {
