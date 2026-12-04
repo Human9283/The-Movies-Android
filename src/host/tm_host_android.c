@@ -68,13 +68,8 @@ int SDL_main(int argc, char **argv) {
     }
     tm_android_redirect_stdio(root);
 
-    char crash_log_path[PATH_MAX];
-    if (snprintf(crash_log_path, sizeof(crash_log_path), "%s/logs/native-crash.log", root)
-            < (int)sizeof(crash_log_path)) {
-        tm_host_install_crash_handlers(crash_log_path);
-    } else {
-        tm_host_install_crash_handlers(NULL);
-    }
+    /* Keep Android's debuggerd signal handlers installed for full tombstones. */
+    tm_host_install_crash_handlers(NULL);
 
     char dxvk_log_path[PATH_MAX];
     if (snprintf(dxvk_log_path, sizeof(dxvk_log_path), "%s/logs", root) < (int)sizeof(dxvk_log_path)) {
