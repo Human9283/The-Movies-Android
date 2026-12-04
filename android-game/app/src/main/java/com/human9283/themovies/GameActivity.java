@@ -39,6 +39,22 @@ public final class GameActivity extends SDLActivity {
         }
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        CrashDiagnostics.append(this, "bootstrap.log", "GameActivity.onResume");
+    }
+
+    @Override protected void onPause() {
+        CrashDiagnostics.append(this, "bootstrap.log", "GameActivity.onPause");
+        super.onPause();
+    }
+
+    @Override protected void onDestroy() {
+        CrashDiagnostics.append(this, "bootstrap.log", "GameActivity.onDestroy; changingConfigurations="
+            + isChangingConfigurations());
+        super.onDestroy();
+    }
+
     @Override public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
         CrashDiagnostics.append(this, "bootstrap.log",
