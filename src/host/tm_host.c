@@ -234,35 +234,46 @@ static void on_fatal_signal(int sig, siginfo_t *si, void *uc) {
 }
 
 void tm_host_install_crash_handlers(const char *crash_log_path) {
+#if defined(__ANDROID__)
+    /* Bionic installs debuggerd's fatal-signal handlers at process startup.
+     * Replacing them, even with a handler that re-raises SIGSEGV, bypasses the
+     * system tombstone pipeline. Android diagnostics use ApplicationExitInfo. */
+    (void)crash_log_path;
+    if (!g_signal_handlers_installed) {
+        g_signal_handlers_installed = 1;
+        fprintf(stderr, "[crash] Android debuggerd handlers left untouched; tombstones are collected through ApplicationExitInfo\n");
+    }
+#else
     if (g_signal_handlers_installed) return;
-    if (crash_log_path && crash_log_path[0]) {
-        int flags = O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC;
-#ifdef O_DSYNC
-        flags |= O_DSYNC;
-#endif
-        g_crash_fd = open(crash_log_path, flags, 0600);
-    }
-
-    struct sigaction action;
-    memset(&action, 0, sizeof(action));
-    action.sa_sigaction = on_fatal_signal;
-    action.sa_flags = SA_SIGINFO | SA_ONSTACK;
-    sigfillset(&action.sa_mask);
-
-    static char alternate_stack[1 << 16];
-    stack_t stack = { .ss_sp = alternate_stack, .ss_size = sizeof(alternate_stack), .ss_flags = 0 };
-    if (sigaltstack(&stack, NULL) != 0) {
-        fprintf(stderr, "[crash] sigaltstack failed; using the regular thread stack\n");
-    }
-    const int signals[] = { SIGABRT, SIGSEGV, SIGBUS, SIGFPE, SIGILL };
-    for (unsigned i = 0; i < sizeof(signals) / sizeof(signals[0]); ++i) {
-        if (sigaction(signals[i], &action, NULL) != 0) {
-            fprintf(stderr, "[crash] could not install handler for signal %d\n", signals[i]);
+        if (crash_log_path && crash_log_path[0]) {
+            int flags = O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC;
+    #ifdef O_DSYNC
+            flags |= O_DSYNC;
+    #endif
+            g_crash_fd = open(crash_log_path, flags, 0600);
         }
-    }
-    g_signal_handlers_installed = 1;
-    fprintf(stderr, "[crash] native crash sidecar: %s\n",
-            g_crash_fd >= 0 ? crash_log_path : "(unavailable)");
+    
+        struct sigaction action;
+        memset(&action, 0, sizeof(action));
+        action.sa_sigaction = on_fatal_signal;
+        action.sa_flags = SA_SIGINFO | SA_ONSTACK;
+        sigfillset(&action.sa_mask);
+    
+        static char alternate_stack[1 << 16];
+        stack_t stack = { .ss_sp = alternate_stack, .ss_size = sizeof(alternate_stack), .ss_flags = 0 };
+        if (sigaltstack(&stack, NULL) != 0) {
+            fprintf(stderr, "[crash] sigaltstack failed; using the regular thread stack\n");
+        }
+        const int signals[] = { SIGABRT, SIGSEGV, SIGBUS, SIGFPE, SIGILL };
+        for (unsigned i = 0; i < sizeof(signals) / sizeof(signals[0]); ++i) {
+            if (sigaction(signals[i], &action, NULL) != 0) {
+                fprintf(stderr, "[crash] could not install handler for signal %d\n", signals[i]);
+            }
+        }
+        g_signal_handlers_installed = 1;
+        fprintf(stderr, "[crash] native crash sidecar: %s\n",
+                g_crash_fd >= 0 ? crash_log_path : "(unavailable)");
+#endif
 }
 
 static void on_alarm(int sig) {
