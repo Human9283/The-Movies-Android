@@ -22,9 +22,12 @@ public final class BundledGameInstaller {
     private static final long EXTRA_SPACE_BYTES = 128L * 1024L * 1024L;
     private static final String EXPECTED_MOVIES_EXE_SHA256 = "62f868bd8dd6eecd1ca75ea8a6dde7e45e0e19d5024360ea56806a1c9e377c12";
     private static final int TAR_BLOCK = 512;
+    private static final long PROGRESS_REPORT_BYTES = 8L * 1024L * 1024L;
+    private static final long PROGRESS_REPORT_NANOS = 500_000_000L;
 
     public interface ProgressListener {
-        void onProgress(long bytesDone, long totalBytes, int filesDone, int totalFiles);
+        void onProgress(long bytesDone, long totalBytes, int filesDone, int totalFiles,
+                        String currentFile);
     }
 
     private static final class ExpectedFile {
@@ -185,6 +188,8 @@ public final class BundledGameInstaller {
         Set<String> seen = new HashSet<>();
         long bytesDone = 0;
         int filesDone = 0;
+        long lastReportedBytes = 0;
+        long lastReportedNanos = System.nanoTime();
         byte[] header = new byte[TAR_BLOCK];
         byte[] buffer = new byte[1024 * 1024];
 
@@ -225,6 +230,9 @@ public final class BundledGameInstaller {
                 if (parent != null && !parent.mkdirs() && !parent.isDirectory()) {
                     throw new IOException("Could not create directory for: " + name);
                 }
+                if (listener != null) {
+                    listener.onProgress(bytesDone, totalBytes, filesDone, expected.size(), name);
+                }
                 MessageDigest digest = MessageDigest.getInstance("SHA-256");
                 try (FileOutputStream out = new FileOutputStream(output)) {
                     long remaining = size;
@@ -236,7 +244,16 @@ public final class BundledGameInstaller {
                         digest.update(buffer, 0, count);
                         remaining -= count;
                         bytesDone += count;
-                        if (listener != null) listener.onProgress(bytesDone, totalBytes, filesDone, expected.size());
+                        if (listener != null) {
+                            long now = System.nanoTime();
+                            if (bytesDone - lastReportedBytes >= PROGRESS_REPORT_BYTES
+                                    || now - lastReportedNanos >= PROGRESS_REPORT_NANOS) {
+                                listener.onProgress(bytesDone, totalBytes, filesDone,
+                                    expected.size(), name);
+                                lastReportedBytes = bytesDone;
+                                lastReportedNanos = now;
+                            }
+                        }
                     }
                 }
                 String actualHash = toHex(digest.digest());
@@ -245,7 +262,11 @@ public final class BundledGameInstaller {
                     throw new IOException("SHA-256 verification failed for: " + name);
                 }
                 filesDone++;
-                if (listener != null) listener.onProgress(bytesDone, totalBytes, filesDone, expected.size());
+                if (listener != null) {
+                    listener.onProgress(bytesDone, totalBytes, filesDone, expected.size(), name);
+                    lastReportedBytes = bytesDone;
+                    lastReportedNanos = System.nanoTime();
+                }
             } else {
                 throw new IOException("Unsupported TAR entry type in game archive: " + name);
             }
