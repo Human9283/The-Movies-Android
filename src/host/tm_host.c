@@ -80,6 +80,10 @@ static void on_enter(uint32_t va) {
     g_crash_guest_func = (sig_atomic_t)va;
     g_crash_guest_entries = (sig_atomic_t)g_entries;
     g_crash_guest_distinct = (sig_atomic_t)g_distinct;
+    if ((g_entries & 0x3FFFu) == 0) {
+        fprintf(stderr, "[guest] checkpoint: sub_%08X, %u entries, %u distinct functions\n",
+                va, g_entries, g_distinct);
+    }
     if (va == TM_WINMAIN_VA) {
         fprintf(stderr, "[poc] WinMain 0x%08X entered: %.1f ms, %u function entries, %u distinct functions\n",
                 va, ms_since_start(), g_entries, g_distinct);
