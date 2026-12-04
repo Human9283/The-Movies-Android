@@ -11,6 +11,8 @@ import pathlib
 import re
 import tarfile
 
+EXPECTED_MOVIES_EXE_SHA256 = "62f868bd8dd6eecd1ca75ea8a6dde7e45e0e19d5024360ea56806a1c9e377c12"
+
 
 def sha256_file(path: pathlib.Path) -> str:
     digest = hashlib.sha256()
@@ -38,6 +40,8 @@ def main() -> int:
         raise SystemExit(f"Missing installer manifest: {source_manifest}")
     if not (game_dir / "Movies.exe").is_file() or not (game_dir / "Data").is_dir():
         raise SystemExit("The game directory must contain Movies.exe and Data/")
+    if sha256_file(game_dir / "Movies.exe") != EXPECTED_MOVIES_EXE_SHA256:
+        raise SystemExit("Movies.exe is not the supported Russian CD 1.1 executable")
 
     original = json.loads(source_manifest.read_text(encoding="utf-8"))
     source_rows = original.get("files")
@@ -122,6 +126,9 @@ def main() -> int:
 
     assets.mkdir(parents=True, exist_ok=True)
     manifest = {
+        "format": "the-movies-android-user-data-v1",
+        "game": "The Movies",
+        "edition": "Russian CD 1.1",
         "files": files,
         "problems": original.get("problems", []),
         "total_bytes": total_bytes,
@@ -174,10 +181,20 @@ def main() -> int:
 
     with tarfile.open(archive_path, "r:") as archive:
         members = archive.getmembers()
-        if not members or members[0].name != "game-manifest.json" or not members[0].isfile():
+        if (not members or members[0].name != "game-manifest.json"
+                or not members[0].isfile() or members[0].size <= 0
+                or members[0].size > 16 * 1024 * 1024):
             archive_path.unlink(missing_ok=True)
             manifest_path.unlink(missing_ok=True)
-            raise SystemExit("The first TAR entry must be game-manifest.json")
+            raise SystemExit("The first TAR entry must be a regular game-manifest.json file (max 16 MiB)")
+        with archive.extractfile(members[0]) as stream:
+            embedded_manifest = json.load(stream)
+        if (embedded_manifest.get("format") != "the-movies-android-user-data-v1"
+                or embedded_manifest.get("game") != "The Movies"
+                or embedded_manifest.get("edition") != "Russian CD 1.1"):
+            archive_path.unlink(missing_ok=True)
+            manifest_path.unlink(missing_ok=True)
+            raise SystemExit("The TAR manifest does not match the Android installer format")
         actual = {
             item.name: item.size
             for item in members
