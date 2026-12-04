@@ -183,8 +183,8 @@ public final class CrashDiagnostics {
         StringBuilder summary = new StringBuilder();
         File directory = logDirectory(context);
         String[] important = {
-            "native.log", "bootstrap.log", "java-crash.log",
-            "android-exit-history.txt"
+            "native.log", "native-previous.log", "bootstrap.log",
+            "java-crash.log", "android-exit-history.txt"
         };
         for (String name : important) {
             File file = new File(directory, name);
