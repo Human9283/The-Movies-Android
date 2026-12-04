@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 #include "tm_host.h"
 
 static int tm_mkdirs(const char *path) {
@@ -128,7 +129,7 @@ int SDL_main(int argc, char **argv) {
         } else {
             FILE *state = fopen(marker, "w");
             if (state) {
-                fprintf(state, "pid=%ld\\nstate=failed\\nexit_code=%d\\n", (long)getpid(), result);
+                fprintf(state, "pid=%ld\nstate=failed\nexit_code=%d\n", (long)getpid(), result);
                 fclose(state);
                 fprintf(stderr, "[android] host returned %d; recovery marker retained\n", result);
             } else {
