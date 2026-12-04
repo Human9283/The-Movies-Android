@@ -21,6 +21,7 @@ import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.TimeZone;
@@ -239,6 +240,7 @@ public final class CrashDiagnostics {
                 + "package=" + context.getPackageName() + "\n");
             File[] files = logDirectory(context).listFiles();
             if (files == null) throw new IOException("Diagnostics directory is unavailable");
+            Arrays.sort(files, (left, right) -> Long.compare(right.lastModified(), left.lastModified()));
             long remaining = MAX_ARCHIVE_BYTES;
             for (File file : files) {
                 if (!file.isFile() || remaining <= 0) continue;
