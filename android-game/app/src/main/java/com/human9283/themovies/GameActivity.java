@@ -19,6 +19,7 @@ public final class GameActivity extends SDLActivity {
 
     @Override protected void onCreate(android.os.Bundle state) {
         CrashDiagnostics.installJavaExceptionHandler(this);
+        CrashDiagnostics.beginGameSession(this);
         CrashDiagnostics.append(this, "bootstrap.log",
             "GameActivity.onCreate begin; pid=" + Process.myPid());
         writeLaunchMarker();
