@@ -21,6 +21,9 @@ typedef struct tm_host_options {
     int mouse_free;
 } tm_host_options;
 
+/* Installs a signal-safe crash sidecar while preserving Android's default fatal-signal handling. */
+void tm_host_install_crash_handlers(const char *crash_log_path);
+
 /* Starts the guest runtime. Returns the guest exit code or a host error. */
 int tm_host_run(const tm_host_options *options);
 

@@ -3,8 +3,6 @@ package com.human9283.themovies;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.ProgressDialog;
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.res.AssetManager;
 import android.net.Uri;
@@ -16,18 +14,19 @@ import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
-import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.zip.GZIPInputStream;
 
 public final class SetupActivity extends Activity {
     private static final int PICK_GAME_ARCHIVE = 4103;
+    private static final int CREATE_DIAGNOSTICS_DOCUMENT = 4104;
     private static final int ARCHIVE_BUFFER_SIZE = 256 * 1024;
     private File gameDir;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        CrashDiagnostics.capturePreviousExitInfo(this);
         gameDir = new File(getFilesDir(), "game");
         recoverPreviousInstall();
         if (validInstall()) {
@@ -81,19 +80,15 @@ public final class SetupActivity extends Activity {
     }
 
     private void showLaunchRecoveryDialog() {
-        File logFile = new File(new File(getFilesDir(), "logs"), "native.log");
-        String logInfo = logFile.isFile()
-            ? String.format(Locale.US, "Журнал: files/logs/native.log (%.1f КиБ).",
-                logFile.length() / 1024.0)
-            : "Нативный журнал пока не создан.";
+        String diagnosticSummary = CrashDiagnostics.summary(this);
         new AlertDialog.Builder(this)
             .setTitle("Предыдущий запуск The Movies завершился некорректно")
-            .setMessage("Игровые данные сохранены. Android не предлагает очистку кэша автоматически после каждого сбоя.\n\n"
-                + logInfo + "\n\nМожно повторить запуск, скопировать журнал ошибки или очистить только временный кэш приложения. "
-                + "Установленные игровые файлы и пользовательские данные при этом не удаляются.")
+            .setMessage("Игровые данные сохранены. Сведения о завершении процесса и доступные журналы собраны во внутреннем хранилище.\n\n"
+                + diagnosticSummary + "\n\nЭкспорт создаст ZIP с диагностикой Android, SDL, игрового хоста и DXVK. "
+                + "Игровые файлы и пользовательские данные в архив не включаются.")
             .setItems(new String[] {
                 "Повторить запуск",
-                "Скопировать журнал ошибки",
+                "Экспортировать диагностику ZIP",
                 "Очистить временный кэш и повторить",
                 "Выход"
             }, (dialog, which) -> {
@@ -101,7 +96,7 @@ public final class SetupActivity extends Activity {
                     launchMarker().delete();
                     launchGame();
                 } else if (which == 1) {
-                    copyNativeLog();
+                    requestDiagnosticsExport();
                 } else if (which == 2) {
                     clearDirectoryContents(getCacheDir());
                     clearDirectoryContents(getCodeCacheDir());
@@ -117,32 +112,29 @@ public final class SetupActivity extends Activity {
             .show();
     }
 
-    private void copyNativeLog() {
-        File logFile = new File(new File(getFilesDir(), "logs"), "native.log");
-        String report = readNativeLogTail(logFile);
-        ClipboardManager clipboard = (ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
-        if (clipboard == null) {
-            Toast.makeText(this, "Не удалось открыть буфер обмена", Toast.LENGTH_LONG).show();
-            return;
-        }
-        clipboard.setPrimaryClip(ClipData.newPlainText("The Movies native.log", report));
-        Toast.makeText(this, "Последняя часть native.log скопирована", Toast.LENGTH_LONG).show();
+    private void requestDiagnosticsExport() {
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/zip");
+        intent.putExtra(Intent.EXTRA_TITLE, "the-movies-diagnostics.zip");
+        startActivityForResult(intent, CREATE_DIAGNOSTICS_DOCUMENT);
     }
 
-    private String readNativeLogTail(File file) {
-        if (!file.isFile()) return "files/logs/native.log не найден.";
-        final int maxBytes = 256 * 1024;
-        try (RandomAccessFile input = new RandomAccessFile(file, "r")) {
-            long length = input.length();
-            long start = Math.max(0, length - maxBytes);
-            input.seek(start);
-            byte[] bytes = new byte[(int)(length - start)];
-            input.readFully(bytes);
-            return "The Movies native.log (последние " + bytes.length + " байт из "
-                + length + ")\n\n" + new String(bytes, StandardCharsets.UTF_8);
-        } catch (Exception error) {
-            return "Не удалось прочитать native.log: " + error;
-        }
+    private void exportDiagnostics(Uri destination) {
+        new Thread(() -> {
+            try {
+                CrashDiagnostics.exportTo(this, destination);
+                runOnUiThread(() -> Toast.makeText(this,
+                    "Диагностический архив сохранён", Toast.LENGTH_LONG).show());
+            } catch (Exception error) {
+                android.util.Log.e("TheMovies", "Could not export diagnostics", error);
+                runOnUiThread(() -> new AlertDialog.Builder(this)
+                    .setTitle("Не удалось экспортировать диагностику")
+                    .setMessage(error.toString())
+                    .setPositiveButton("ОК", null)
+                    .show());
+            }
+        }, "diagnostics-export").start();
     }
 
     private void clearDirectoryContents(File directory) {
@@ -274,6 +266,12 @@ public final class SetupActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == CREATE_DIAGNOSTICS_DOCUMENT) {
+            if (result == RESULT_OK && data != null && data.getData() != null) {
+                exportDiagnostics(data.getData());
+            }
+            return;
+        }
         if (request != PICK_GAME_ARCHIVE) return;
         if (result == RESULT_OK && data != null && data.getData() != null) {
             installGameArchive(data.getData());

@@ -16,6 +16,7 @@
  * recomp_trace_extra hook counts entries and watches for WinMain.
  */
 #include <signal.h>
+#include <fcntl.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -60,6 +61,9 @@ static uint64_t g_t0;
 static uint32_t g_entries;          /* every RECOMP_ENTER */
 static uint32_t g_distinct;         /* distinct VAs entered */
 static uint8_t *g_seen;             /* one bit per 2 bytes of the image's code range */
+static int g_crash_fd = -1;
+static int g_signal_handlers_installed;
+static struct sigaction g_default_sigaction;
 #define SEEN_LO 0x00400000u
 #define SEEN_HI 0x01100000u
 
@@ -177,70 +181,95 @@ static void write_imports_json(const char *path) {
     fclose(f);
 }
 
-/* A crash report: what the lifted program was doing when the run stopped.
- * Registers are the guest's globals; with RECOMP_LOCAL_REGS a body keeps its
- * own copies and writes them back before every call, so these are the values
- * at the last call or return, which is where win32hle's aborts come from.
- * The guest stack's top dwords show the return addresses of the call chain. */
-static void crash_report(const char *why, uintptr_t fault) {
-    fprintf(stderr, "\n=== %s after %.1f ms ===\n", why, ms_since_start());
-    fprintf(stderr, "  in lifted sub_%08X, last import %s\n", g_cur_func, g_cur_import ? g_cur_import : "?");
-    if (fault) {
-        uintptr_t lo = (uintptr_t)g_mem_base;
-        if (fault >= lo && fault - lo < 0x100000000ull)
-            fprintf(stderr, "  fault address %p = guest VA 0x%08X\n", (void *)fault, (uint32_t)(fault - lo));
-        else
-            fprintf(stderr, "  fault address %p (outside guest memory)\n", (void *)fault);
+/* Fatal handlers only write a compact sidecar using async-signal-safe
+ * operations. Android's default signal action is preserved so the OS can
+ * generate the full native tombstone for ApplicationExitInfo. */
+static void crash_append_literal(char *buffer, size_t *length, const char *text) {
+    while (*text) buffer[(*length)++] = *text++;
+}
+
+static void crash_append_hex(char *buffer, size_t *length, uint64_t value, unsigned digits) {
+    static const char hex[] = "0123456789ABCDEF";
+    crash_append_literal(buffer, length, "0x");
+    for (unsigned i = 0; i < digits; ++i) {
+        unsigned shift = (digits - 1u - i) * 4u;
+        buffer[(*length)++] = hex[(value >> shift) & 0xFu];
     }
-    fprintf(stderr, "  eax=%08X ebx=%08X ecx=%08X edx=%08X\n  esi=%08X edi=%08X ebp=%08X esp=%08X\n",
-            g_eax, g_ebx, g_ecx, g_edx, g_esi, g_edi, g_ebp, g_esp);
-    fprintf(stderr, "  %u function entries, %u distinct functions, WinMain %s\n", g_entries, g_distinct,
-            g_seen && (g_seen[((TM_WINMAIN_VA - SEEN_LO) >> 1) >> 3] & (1u << (((TM_WINMAIN_VA - SEEN_LO) >> 1) & 7)))
-                ? "ENTERED" : "not entered");
-    if (g_esp >= 0x1000u && g_esp < 0xFFFFF000u) {
-        fprintf(stderr, "  guest stack at esp:");
-        for (int i = 0; i < 16; i++) {
-            if (i % 4 == 0) fprintf(stderr, "\n   ");
-            fprintf(stderr, " %08X", MEM32(g_esp + 4u * (uint32_t)i));
-        }
-        fprintf(stderr, "\n");
-    }
-    recomp_dump_trace(why);
-    tm_dinput8_report(stderr);                          /* the same reports as a normal exit */
-    tm_dshow_report(stderr);
-    tm_d3d9_report(stderr);
-    tm_loader_report(stderr);
-    itrace_flush();
-    fflush(stderr);
 }
 
 static void on_fatal_signal(int sig, siginfo_t *si, void *uc) {
     (void)uc;
-    const char *why = sig == SIGABRT ? "abort (win32hle fatal)" : sig == SIGSEGV ? "SIGSEGV"
-                    : sig == SIGBUS ? "SIGBUS" : sig == SIGFPE ? "SIGFPE" : sig == SIGILL ? "SIGILL" : "signal";
-    crash_report(why, (sig == SIGABRT) ? 0 : (uintptr_t)si->si_addr);
-    _exit(3);
+    char line[256];
+    size_t length = 0;
+    crash_append_literal(line, &length, "The Movies fatal signal: signal=");
+    crash_append_hex(line, &length, (uint32_t)sig, 8);
+    crash_append_literal(line, &length, " si_code=");
+    crash_append_hex(line, &length, si ? (uint32_t)si->si_code : 0u, 8);
+    crash_append_literal(line, &length, " fault=");
+    crash_append_hex(line, &length, (uint64_t)(uintptr_t)(si ? si->si_addr : NULL),
+                     (unsigned)(sizeof(uintptr_t) * 2u));
+    crash_append_literal(line, &length, " guest_function=");
+    crash_append_hex(line, &length, g_cur_func, 8);
+    crash_append_literal(line, &length, " guest_entries=");
+    crash_append_hex(line, &length, g_entries, 8);
+    crash_append_literal(line, &length, " guest_distinct=");
+    crash_append_hex(line, &length, g_distinct, 8);
+    crash_append_literal(line, &length, " guest_esp=");
+    crash_append_hex(line, &length, g_esp, 8);
+    line[length++] = '\n';
+    if (g_crash_fd >= 0) {
+        ssize_t ignored = write(g_crash_fd, line, length);
+        (void)ignored;
+    }
+
+    /* Re-raise with the default disposition; do not swallow the crash with _exit(). */
+    sigaction(sig, &g_default_sigaction, NULL);
+    raise(sig);
 }
 
-static void install_crash_handlers(void) {
-    static char altstack[1 << 16];
-    stack_t ss = { .ss_sp = altstack, .ss_size = sizeof altstack, .ss_flags = 0 };
-    sigaltstack(&ss, NULL);
-    struct sigaction sa;
-    memset(&sa, 0, sizeof sa);
-    sa.sa_sigaction = on_fatal_signal;
-    sa.sa_flags = SA_SIGINFO | SA_ONSTACK;
-    int sigs[] = { SIGABRT, SIGSEGV, SIGBUS, SIGFPE, SIGILL };
-    for (unsigned i = 0; i < sizeof sigs / sizeof sigs[0]; i++) sigaction(sigs[i], &sa, NULL);
+void tm_host_install_crash_handlers(const char *crash_log_path) {
+    if (g_signal_handlers_installed) return;
+    if (crash_log_path && crash_log_path[0]) {
+        int flags = O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC;
+#ifdef O_DSYNC
+        flags |= O_DSYNC;
+#endif
+        g_crash_fd = open(crash_log_path, flags, 0600);
+    }
+
+    memset(&g_default_sigaction, 0, sizeof(g_default_sigaction));
+    g_default_sigaction.sa_handler = SIG_DFL;
+    sigemptyset(&g_default_sigaction.sa_mask);
+
+    struct sigaction action;
+    memset(&action, 0, sizeof(action));
+    action.sa_sigaction = on_fatal_signal;
+    action.sa_flags = SA_SIGINFO | SA_ONSTACK;
+    sigfillset(&action.sa_mask);
+
+    static char alternate_stack[1 << 16];
+    stack_t stack = { .ss_sp = alternate_stack, .ss_size = sizeof(alternate_stack), .ss_flags = 0 };
+    if (sigaltstack(&stack, NULL) != 0) {
+        fprintf(stderr, "[crash] sigaltstack failed; using the regular thread stack\n");
+    }
+    const int signals[] = { SIGABRT, SIGSEGV, SIGBUS, SIGFPE, SIGILL };
+    for (unsigned i = 0; i < sizeof(signals) / sizeof(signals[0]); ++i) {
+        if (sigaction(signals[i], &action, NULL) != 0) {
+            fprintf(stderr, "[crash] could not install handler for signal %d\n", signals[i]);
+        }
+    }
+    g_signal_handlers_installed = 1;
+    fprintf(stderr, "[crash] native crash sidecar: %s\n",
+            g_crash_fd >= 0 ? crash_log_path : "(unavailable)");
 }
 
 static void on_alarm(int sig) {
     (void)sig;
-    fprintf(stderr, "[watchdog] expired after %.0f ms: %u entries, %u distinct, in sub_%08X\n",
-            ms_since_start(), g_entries, g_distinct, g_cur_func);
-    recomp_dump_trace("watchdog");
-    tm_dinput8_report(stderr), tm_dshow_report(stderr), tm_d3d9_report(stderr);   /* diagnostic, as the crash report */
-    itrace_flush();
+    static const char message[] = "The Movies watchdog expired; process exiting with status 4\n";
+    if (g_crash_fd >= 0) {
+        ssize_t ignored = write(g_crash_fd, message, sizeof(message) - 1);
+        (void)ignored;
+    }
     _exit(4);
 }
 
@@ -279,7 +308,7 @@ int tm_host_run(const tm_host_options *options) {
 
     g_seen = calloc((SEEN_HI - SEEN_LO) / 16 + 1, 1);
     recomp_trace_extra = on_enter;
-    install_crash_handlers();
+    tm_host_install_crash_handlers(NULL);
     if (g_itrace_path) {
         if (!tm_itrace_selfcheck()) { fprintf(stderr, "[itrace] trampoline table is wrong\n"); return 70; }
         tm_itrace_enable();

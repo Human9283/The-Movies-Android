@@ -2,8 +2,8 @@ package com.human9283.themovies;
 
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
-import android.util.Log;
 import android.os.Process;
+import android.util.Log;
 import org.libsdl.app.SDLActivity;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -18,8 +18,12 @@ public final class GameActivity extends SDLActivity {
     }
 
     @Override protected void onCreate(android.os.Bundle state) {
+        CrashDiagnostics.installJavaExceptionHandler(this);
+        CrashDiagnostics.append(this, "bootstrap.log",
+            "GameActivity.onCreate begin; pid=" + Process.myPid());
         writeLaunchMarker();
         super.onCreate(state);
+        CrashDiagnostics.append(this, "bootstrap.log", "GameActivity.onCreate returned from SDLActivity");
     }
 
     private void writeLaunchMarker() {
@@ -31,15 +35,21 @@ public final class GameActivity extends SDLActivity {
             output.getFD().sync();
         } catch (IOException error) {
             Log.e(TAG, "Could not persist game-launch marker", error);
+            CrashDiagnostics.append(this, "bootstrap.log", "Could not persist launch marker: " + error);
         }
     }
 
     @Override public void onConfigurationChanged(Configuration configuration) {
         super.onConfigurationChanged(configuration);
+        CrashDiagnostics.append(this, "bootstrap.log",
+            "Configuration changed: orientation=" + configuration.orientation);
     }
 
     @Override protected String[] getLibraries() {
+        String[] libraries = { "SDL2", "SDL2_ttf", "dxvk_d3d9", "main" };
+        CrashDiagnostics.append(this, "bootstrap.log",
+            "SDLActivity requested native libraries: SDL2, SDL2_ttf, dxvk_d3d9, main");
         Log.i(TAG, "Loading SDL2, SDL2_ttf, DXVK D3D9 and native game host");
-        return new String[] { "SDL2", "SDL2_ttf", "dxvk_d3d9", "main" };
+        return libraries;
     }
 }

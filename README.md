@@ -4,9 +4,9 @@ An unofficial ARM64 Android port of *The Movies* (2005), targeting the Russian C
 
 **Development status:** Work in progress. The port is not yet playable; the main menu and gameplay have not been verified on Android.
 
-## Progress
+## Development status
 
-The Android build pipeline is working, and a basic graphics-backend test has passed on Adreno 750 hardware. The current focus is getting the game data installed reliably and bringing the game through startup to its main menu. A recent APK build passed CI checks, but its first-launch installation flow has not yet been tested on-device.
+The APK build and bundled game-data installation pipeline pass automated checks. The game has not yet been verified through startup on an Android device; video playback, the main menu, input and gameplay remain under development.
 
 ## Build
 
