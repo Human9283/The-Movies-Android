@@ -177,8 +177,8 @@ public final class CrashDiagnostics {
         StringBuilder summary = new StringBuilder();
         File directory = logDirectory(context);
         String[] important = {
-            "native.log", "native-crash.log", "bootstrap.log",
-            "java-crash.log", "android-exit-history.txt"
+            "native.log", "bootstrap.log", "java-crash.log",
+            "android-exit-history.txt"
         };
         for (String name : important) {
             File file = new File(directory, name);
@@ -191,7 +191,8 @@ public final class CrashDiagnostics {
             }
         }
         File[] traces = directory.listFiles((dir, name) -> name.startsWith("system-trace-"));
-        summary.append("Системные трассировки: ").append(traces == null ? 0 : traces.length);
+        summary.append("Системные tombstone/trace-файлы: ").append(traces == null ? 0 : traces.length)
+            .append("\nФатальные сигналы обрабатывает Android debuggerd; экспортируется ApplicationExitInfo.");
         return summary.toString();
     }
 
